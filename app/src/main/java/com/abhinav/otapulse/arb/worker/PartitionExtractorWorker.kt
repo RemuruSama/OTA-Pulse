@@ -87,10 +87,11 @@ class PartitionExtractorWorker @AssistedInject constructor(
 
             // 2. Extract with progress
             val totalPartitions = partitionNames.size
+            val targetFolderCanonical = targetFolder.canonicalFile
             for ((index, rawPartitionName) in partitionNames.withIndex()) {
                 val partitionName = sanitizeFolderSegment(rawPartitionName)
                 val outputFile = File(targetFolder, "$partitionName.img").canonicalFile
-                if (!outputFile.path.startsWith(targetFolder.canonicalPath)) {
+                if (outputFile.parentFile?.canonicalFile != targetFolderCanonical) {
                     Log.e("PartitionExtractor", "Path traversal attempt detected in partition name '$rawPartitionName'")
                     continue
                 }

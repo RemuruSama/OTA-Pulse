@@ -131,22 +131,29 @@ class DownloadManager @Inject constructor(
         } else raw
 
         val resolvedUrl = resolvedInfo?.url.orEmpty()
+        val cdName = resolvedInfo?.contentDispositionFileName
         val candidateName = when {
             isValidFilename(resolvedFileNameFromUrl(resolvedUrl)) -> {
                 sanitizeFileName(resolvedFileNameFromUrl(resolvedUrl))
             }
-            isValidFilename(resolvedInfo?.contentDispositionFileName ?: "") -> {
-                sanitizeFileName(resolvedInfo?.contentDispositionFileName!!)
+            !cdName.isNullOrBlank() && isValidFilename(cdName) -> {
+                sanitizeFileName(cdName)
             }
             else -> finalFileName
         }
 
+        val targetDirCanonical = targetDir.canonicalFile
         val resolvedFile = File(targetDir, candidateName).canonicalFile
-        return if (resolvedFile.path.startsWith(targetDir.canonicalPath)) {
+        return if (resolvedFile.parentFile?.canonicalFile == targetDirCanonical) {
             resolvedFile
         } else {
             Log.w(TAG, "Path traversal attempt detected in candidate filename '$candidateName'. Falling back to safe filename.")
-            File(targetDir, finalFileName)
+            val safeFile = File(targetDir, sanitizeFileName(finalFileName)).canonicalFile
+            if (safeFile.parentFile?.canonicalFile == targetDirCanonical) {
+                safeFile
+            } else {
+                File(targetDir, "ota_${System.currentTimeMillis()}.zip")
+            }
         }
     }
 

@@ -139,6 +139,11 @@ class ZipRemoteParser(
             val commentLen       = buf.getShort(pos + 32).toInt() and 0xFFFF
             var localOffset      = buf.getInt(pos + 42).toUInt().toLong()
 
+            val recordLen = 46 + filenameLen + extraLen + commentLen
+            if (recordLen < 46 || pos + recordLen > cdSize) {
+                break
+            }
+
             val name = String(cd, pos + 46, filenameLen, Charsets.UTF_8)
 
             val hasUncompSentinel = uncompressedSize == 0xFFFF_FFFFL
@@ -160,7 +165,7 @@ class ZipRemoteParser(
                 return RemoteZipEntry(name, localOffset, compressedSize, uncompressedSize, method)
             }
 
-            pos += 46 + filenameLen + extraLen + commentLen
+            pos += recordLen
         }
         return null
     }

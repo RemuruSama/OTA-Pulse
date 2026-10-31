@@ -12,6 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 
 object AppUpdateDownloader {
     private const val TAG = "AppUpdateDownloader"
@@ -44,10 +45,10 @@ object AppUpdateDownloader {
 
                 val body = response.body
                 val contentLength = body.contentLength()
+                var totalBytesRead = 0L
                 body.byteStream().use { input ->
                     FileOutputStream(targetFile).use { output ->
                         val buffer = ByteArray(BUFFER_SIZE)
-                        var totalBytesRead = 0L
                         var bytesRead: Int
                         var lastEmitTime = System.currentTimeMillis()
 
@@ -71,6 +72,11 @@ object AppUpdateDownloader {
                             }
                         }
                     }
+                }
+
+                if (totalBytesRead == 0L) {
+                    emit(DownloadState.Error(IOException("Downloaded update payload is empty (0 bytes)")))
+                    return@flow
                 }
 
                 emit(DownloadState.Downloading(100))
