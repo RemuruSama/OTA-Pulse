@@ -55,6 +55,7 @@ class PartitionExtractorWorker @AssistedInject constructor(
         val source = inputData.getString(KEY_SOURCE)
             ?: inputData.getString(KEY_URL)
             ?: return@withContext Result.failure()
+        @Suppress("DEPRECATION")
         val partitionNames = inputData.getStringArray(KEY_PARTITION_NAMES) ?: return@withContext Result.failure()
         if (partitionNames.isEmpty()) return@withContext Result.failure()
 
@@ -86,8 +87,13 @@ class PartitionExtractorWorker @AssistedInject constructor(
 
             // 2. Extract with progress
             val totalPartitions = partitionNames.size
-            for ((index, partitionName) in partitionNames.withIndex()) {
-                val outputFile = File(targetFolder, "$partitionName.img")
+            for ((index, rawPartitionName) in partitionNames.withIndex()) {
+                val partitionName = sanitizeFolderSegment(rawPartitionName)
+                val outputFile = File(targetFolder, "$partitionName.img").canonicalFile
+                if (!outputFile.path.startsWith(targetFolder.canonicalPath)) {
+                    Log.e("PartitionExtractor", "Path traversal attempt detected in partition name '$rawPartitionName'")
+                    continue
+                }
                 
                 // If cancelled before starting the next partition, throw CancellationException
                 kotlinx.coroutines.yield()

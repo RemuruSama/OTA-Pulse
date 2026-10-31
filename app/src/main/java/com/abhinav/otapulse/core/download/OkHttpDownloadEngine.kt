@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import java.io.File
 import java.io.InputStream
@@ -413,49 +414,43 @@ class OkHttpDownloadEngine @Inject constructor(
         var speedBytesPerSec = 0L
 
         return try {
-            val loopResult = withContext(Dispatchers.IO) {
-                while (isActive) {
-                    if (pauseRequested[id] == true) return@withContext DownloadResult.Paused
-                    val read = input.read(buffer)
-                    if (read == -1) break
-                    raf.write(buffer, 0, read)
-                    written += read
+            while (currentCoroutineContext().isActive) {
+                if (pauseRequested[id] == true) return DownloadResult.Paused
+                val read = input.read(buffer)
+                if (read == -1) break
+                raf.write(buffer, 0, read)
+                written += read
 
-                    val now = System.currentTimeMillis()
-                    val elapsed = now - lastProgressReport
-                    if (elapsed >= PROGRESS_INTERVAL_MS) {
-                        val deltaBytes = written - lastWritten
-                        speedBytesPerSec = if (elapsed > 0) deltaBytes * 1000 / elapsed else 0L
-                        lastWritten = written
-                        lastProgressReport = now
+                val now = System.currentTimeMillis()
+                val elapsed = now - lastProgressReport
+                if (elapsed >= PROGRESS_INTERVAL_MS) {
+                    val deltaBytes = written - lastWritten
+                    speedBytesPerSec = if (elapsed > 0) deltaBytes * 1000 / elapsed else 0L
+                    lastWritten = written
+                    lastProgressReport = now
 
-                        val progress = if (totalBytes > 0)
-                            ((written.toDouble() / totalBytes) * 100).toInt().coerceIn(0, 100)
-                        else 0
-                        val eta = if (speedBytesPerSec > 0 && totalBytes > 0)
-                            ((totalBytes - written) * 1000L / speedBytesPerSec)
-                        else -1L
+                    val progress = if (totalBytes > 0)
+                        ((written.toDouble() / totalBytes) * 100).toInt().coerceIn(0, 100)
+                    else 0
+                    val eta = if (speedBytesPerSec > 0 && totalBytes > 0)
+                        ((totalBytes - written) * 1000L / speedBytesPerSec)
+                    else -1L
 
-                        val updatedRec = (getRecord(id) ?: return@withContext DownloadResult.FatalError(DownloadError.UNKNOWN, null)).copy(
-                            downloaded = written,
-                            total = if (totalBytes > 0) totalBytes else -1L,
-                            downloadedBytesPerSecond = speedBytesPerSec,
-                            etaInMilliSeconds = eta,
-                            progress = progress
-                        )
-                        updateRecord(updatedRec, persist = false)
-                        if (now - lastPersistTime >= PERSIST_INTERVAL_MS) {
-                            lastPersistTime = now
-                            persistRecords()
-                        }
-                        dispatch { it.onProgress(updatedRec, eta, speedBytesPerSec) }
+                    val updatedRec = (getRecord(id) ?: return DownloadResult.FatalError(DownloadError.UNKNOWN, null)).copy(
+                        downloaded = written,
+                        total = if (totalBytes > 0) totalBytes else -1L,
+                        downloadedBytesPerSecond = speedBytesPerSec,
+                        etaInMilliSeconds = eta,
+                        progress = progress
+                    )
+                    updateRecord(updatedRec, persist = false)
+                    if (now - lastPersistTime >= PERSIST_INTERVAL_MS) {
+                        lastPersistTime = now
+                        persistRecords()
                     }
+                    dispatch { it.onProgress(updatedRec, eta, speedBytesPerSec) }
                 }
-                null
             }
-
-            if (loopResult is DownloadResult.Paused) return loopResult
-            if (loopResult is DownloadResult.FatalError) return loopResult
 
             val finalProgress = if (totalBytes > 0)
                 ((written.toDouble() / totalBytes) * 100).toInt().coerceIn(0, 100)

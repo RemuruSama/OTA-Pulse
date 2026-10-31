@@ -130,17 +130,23 @@ class DownloadManager @Inject constructor(
             raw.substringBeforeLast('.').take(200 - ext.length) + ext
         } else raw
 
-        val initialTargetFile = File(targetDir, finalFileName)
         val resolvedUrl = resolvedInfo?.url.orEmpty()
-
-        return when {
+        val candidateName = when {
             isValidFilename(resolvedFileNameFromUrl(resolvedUrl)) -> {
-                File(initialTargetFile.parentFile, resolvedFileNameFromUrl(resolvedUrl))
+                sanitizeFileName(resolvedFileNameFromUrl(resolvedUrl))
             }
             isValidFilename(resolvedInfo?.contentDispositionFileName ?: "") -> {
-                File(initialTargetFile.parentFile, resolvedInfo?.contentDispositionFileName!!)
+                sanitizeFileName(resolvedInfo?.contentDispositionFileName!!)
             }
-            else -> initialTargetFile
+            else -> finalFileName
+        }
+
+        val resolvedFile = File(targetDir, candidateName).canonicalFile
+        return if (resolvedFile.path.startsWith(targetDir.canonicalPath)) {
+            resolvedFile
+        } else {
+            Log.w(TAG, "Path traversal attempt detected in candidate filename '$candidateName'. Falling back to safe filename.")
+            File(targetDir, finalFileName)
         }
     }
 
@@ -227,11 +233,29 @@ class DownloadManager @Inject constructor(
         } else fromResolved
     }
 
+    private fun sanitizeFileName(name: String): String {
+        val baseName = File(name).name
+        val cleaned = baseName
+            .replace(Regex("[\\\\/:*?\"<>|]+"), "_")
+            .trim('.')
+            .trim()
+        return if (cleaned.length > 200) {
+            val ext = if ('.' in cleaned) ".${cleaned.substringAfterLast('.')}" else ""
+            cleaned.substringBeforeLast('.').take(200 - ext.length) + ext
+        } else {
+            cleaned.ifBlank { "ota_${System.currentTimeMillis()}.zip" }
+        }
+    }
+
     private fun isValidFilename(name: String): Boolean {
-        return name.isNotBlank() &&
-               !name.equals(INVALID_FILENAME_DOWNLOAD_CHECK, ignoreCase = true) &&
-               !name.equals(INVALID_FILENAME_UNKNOWN_VERSION, ignoreCase = true) &&
-               !name.equals(INVALID_FILENAME_DOWNLOADED_FILE, ignoreCase = true)
+        if (name.isBlank() || name.contains("..") || name.contains('/') || name.contains('\\') || name.contains('\u0000')) {
+            return false
+        }
+        val cleanName = File(name).name
+        return cleanName.isNotBlank() &&
+               !cleanName.equals(INVALID_FILENAME_DOWNLOAD_CHECK, ignoreCase = true) &&
+               !cleanName.equals(INVALID_FILENAME_UNKNOWN_VERSION, ignoreCase = true) &&
+               !cleanName.equals(INVALID_FILENAME_DOWNLOADED_FILE, ignoreCase = true)
     }
 
     private fun cleanupEmptyParentDirectories(file: File) {

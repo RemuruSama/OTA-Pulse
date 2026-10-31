@@ -121,19 +121,23 @@ class ZipRemoteParser(
 
     private fun parseCentralDirectory(cd: ByteArray, targetName: String): RemoteZipEntry? {
         var pos = 0
-        while (pos <= cd.size - 46) {
-            val sig = cd.sliceArray(pos until pos + 4)
-            if (!sig.contentEquals(CD_SIG)) { pos++; continue }
+        val cdSize = cd.size
+        val buf = ByteBuffer.wrap(cd).order(ByteOrder.LITTLE_ENDIAN)
 
-            val buf = ByteBuffer.wrap(cd, pos, cd.size - pos).order(ByteOrder.LITTLE_ENDIAN)
+        while (pos <= cdSize - 46) {
+            // Direct byte comparison avoids allocating a sliceArray on every byte offset increment
+            if (cd[pos] != 0x50.toByte() || cd[pos + 1] != 0x4B.toByte() || cd[pos + 2] != 0x01.toByte() || cd[pos + 3] != 0x02.toByte()) {
+                pos++
+                continue
+            }
 
-            val method           = buf.getShort(10).toInt() and 0xFFFF
-            var compressedSize   = buf.getInt(20).toUInt().toLong()
-            var uncompressedSize = buf.getInt(24).toUInt().toLong()
-            val filenameLen      = buf.getShort(28).toInt() and 0xFFFF
-            val extraLen         = buf.getShort(30).toInt() and 0xFFFF
-            val commentLen       = buf.getShort(32).toInt() and 0xFFFF
-            var localOffset      = buf.getInt(42).toUInt().toLong()
+            val method           = buf.getShort(pos + 10).toInt() and 0xFFFF
+            var compressedSize   = buf.getInt(pos + 20).toUInt().toLong()
+            var uncompressedSize = buf.getInt(pos + 24).toUInt().toLong()
+            val filenameLen      = buf.getShort(pos + 28).toInt() and 0xFFFF
+            val extraLen         = buf.getShort(pos + 30).toInt() and 0xFFFF
+            val commentLen       = buf.getShort(pos + 32).toInt() and 0xFFFF
+            var localOffset      = buf.getInt(pos + 42).toUInt().toLong()
 
             val name = String(cd, pos + 46, filenameLen, Charsets.UTF_8)
 
@@ -218,6 +222,9 @@ class ZipRemoteParser(
             entry.localHeaderOffset,
             entry.localHeaderOffset + 29
         )
+        require(localHeader.size >= 30) {
+            "Local header truncated at offset ${entry.localHeaderOffset}"
+        }
         val filenameLen = localHeader.leUShort(26)
         val extraLen    = localHeader.leUShort(28)
         return entry.localHeaderOffset + 30 + filenameLen + extraLen

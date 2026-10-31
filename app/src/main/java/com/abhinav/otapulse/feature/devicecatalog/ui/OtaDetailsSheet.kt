@@ -17,6 +17,7 @@
 package com.abhinav.otapulse.feature.devicecatalog.ui
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.abhinav.otapulse.core.preferences.AppSettingsPreferences
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -73,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -150,12 +152,21 @@ fun OtaDetailsSheet(
     }
 
     val context = LocalContext.current
-    val appPrefs = remember(context) {
-        context.getSharedPreferences(AppSettingsPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+    var isJsonOutputPref by remember { mutableStateOf(false) }
+    DisposableEffect(context) {
+        val prefs = context.getSharedPreferences(AppSettingsPreferences.PREFS_NAME, Context.MODE_PRIVATE)
+        isJsonOutputPref = prefs.getBoolean(AppSettingsPreferences.PREF_SHOW_JSON_OUTPUT, false)
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+            if (key == AppSettingsPreferences.PREF_SHOW_JSON_OUTPUT) {
+                isJsonOutputPref = sp.getBoolean(AppSettingsPreferences.PREF_SHOW_JSON_OUTPUT, false)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose {
+            prefs.unregisterOnSharedPreferenceChangeListener(listener)
+        }
     }
-    val isJsonOutputVisible = showJsonOutput ?: remember(appPrefs) {
-        appPrefs.getBoolean(AppSettingsPreferences.PREF_SHOW_JSON_OUTPUT, false)
-    }
+    val isJsonOutputVisible = showJsonOutput ?: isJsonOutputPref
     val view = LocalView.current
     val workInfoFromId by produceState<WorkInfo?>(initialValue = null, activeWorkId) {
         val id = activeWorkId

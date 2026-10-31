@@ -89,9 +89,10 @@ object OtaCardGenerator {
         canvas.drawText(context.getString(R.string.card_gen_update_alert), titleX, cy + 40f, subtitlePaint)
 
         // --- Top Right Header Pills (Region & Watermark) ---
-        val hasRegion = !data.regionName.isNullOrBlank()
+        val regionName = data.regionName
+        val hasRegion = !regionName.isNullOrBlank()
         if (hasRegion) {
-            drawHeaderPill(context, canvas, paddingRight, cy - 32f, data.regionName!!, R.drawable.ic_language, colors.primaryContainer, colors.primary)
+            drawHeaderPill(context, canvas, paddingRight, cy - 32f, regionName, R.drawable.ic_language, colors.primaryContainer, colors.primary)
             drawHeaderPill(context, canvas, paddingRight, cy + 36f, "Shared via OTA Pulse  •  @abhinav_v1", R.drawable.ic_share_stroke, colors.surfaceContainer, colors.primary)
         } else {
             drawHeaderPill(context, canvas, paddingRight, cy, "Shared via OTA Pulse  •  @abhinav_v1", R.drawable.ic_share_stroke, colors.surfaceContainer, colors.primary)

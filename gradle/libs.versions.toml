@@ -1,8 +1,7 @@
 [versions]
 agp = "9.4.1"
-gson = "2.14.0"
-gsonVersion = "2.14.0"
-kotlin = "2.4.20"
+gson = "2.15.0"
+kotlin = "2.4.21"
 hilt = "2.60.1"
 composeBom = "2026.09.00"
 coreKtx = "1.19.1"
@@ -10,11 +9,11 @@ coreSplashscreen = "1.2.0"
 appcompat = "1.8.0"
 material = "1.14.0"
 lifecycle = "2.11.0"
-okhttp = "5.5.0"
+okhttp = "5.5.1"
 work-runtime-ktx = "2.12.0"
 dynamicanimation = "1.1.0"
 room = "2.8.5"
-material3 = "1.5.0-alpha29"
+material3 = "1.5.0-beta02"
 materialKolor = "5.0.1"
 
 hiltWork = "1.4.0"
@@ -26,14 +25,14 @@ constraintlayout = "2.2.2"
 recyclerview = "1.4.0"
 fragment = "1.9.1"
 glide = "5.0.9"
-kotlin-kapt = "2.4.20"
-kotlin-parcelize = "2.4.20"
+kotlin-kapt = "2.4.21"
+kotlin-parcelize = "2.4.21"
 flexbox = "3.0.0"
 kotlinxCoroutines = "1.11.0"
 json = "20260814"
 kotlinxMetadataJvm = "0.9.0"
 ksp = "2.3.12"
-navigation = "2.9.8"
+navigation = "2.10.2"
 markwon = "4.6.2"
 commonsCompress = "1.28.0"
 brotli = "0.1.2"
@@ -50,7 +49,6 @@ material-kolor = { module = "com.materialkolor:material-kolor", version.ref = "m
 androidx-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 androidx-ui = { module = "androidx.compose.ui:ui" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
-gson-v2101 = { module = "com.google.code.gson:gson", version.ref = "gsonVersion" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }

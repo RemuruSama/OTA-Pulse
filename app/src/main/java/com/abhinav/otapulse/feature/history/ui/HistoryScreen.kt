@@ -110,6 +110,7 @@ import com.abhinav.otapulse.core.common.FormatUtils
 import com.abhinav.otapulse.core.common.HapticType
 import com.abhinav.otapulse.core.common.haptic
 import com.abhinav.otapulse.core.model.OtaHistoryEntry
+import com.abhinav.otapulse.core.model.matchesSearchQuery
 import com.abhinav.otapulse.core.ui.components.EmptyState
 import com.abhinav.otapulse.core.ui.components.FloatingSearchBar
 import com.abhinav.otapulse.core.ui.components.OtaCard
@@ -232,20 +233,7 @@ fun HistoryScreen(
         if (searchQuery.isBlank()) {
             historyList
         } else {
-            val q = searchQuery.trim().lowercase()
-            historyList.filter { entry ->
-                val ota = entry.otaUpdate
-                entry.deviceName.lowercase().contains(q) ||
-                entry.deviceName.removePrefix("Custom|").lowercase().contains(q) ||
-                entry.region.lowercase().contains(q) ||
-                ota.versionName?.lowercase()?.contains(q) == true ||
-                ota.realVersionName?.lowercase()?.contains(q) == true ||
-                ota.realOtaVersion?.lowercase()?.contains(q) == true ||
-                ota.componentVersion.lowercase().contains(q) ||
-                ota.otaTargetVersion?.lowercase()?.contains(q) == true ||
-                ota.realOsVersion?.lowercase()?.contains(q) == true ||
-                ota.oplusRomVersion?.lowercase()?.contains(q) == true
-            }
+            historyList.filter { it.matchesSearchQuery(searchQuery) }
         }
     }
 

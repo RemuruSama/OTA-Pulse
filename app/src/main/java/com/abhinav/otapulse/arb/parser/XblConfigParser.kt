@@ -178,10 +178,11 @@ class XblConfigParser {
     }
 
     private fun readUint32(data: ByteArray, offset: Int): Long {
-        return ByteBuffer.wrap(data, offset, 4)
-            .order(ByteOrder.LITTLE_ENDIAN)
-            .int
-            .toLong() and 0xFFFFFFFFL
+        val b0 = data[offset].toLong() and 0xFF
+        val b1 = data[offset + 1].toLong() and 0xFF
+        val b2 = data[offset + 2].toLong() and 0xFF
+        val b3 = data[offset + 3].toLong() and 0xFF
+        return b0 or (b1 shl 8) or (b2 shl 16) or (b3 shl 24)
     }
 }
 

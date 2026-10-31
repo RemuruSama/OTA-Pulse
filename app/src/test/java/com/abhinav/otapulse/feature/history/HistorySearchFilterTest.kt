@@ -2,6 +2,7 @@ package com.abhinav.otapulse.feature.history
 
 import com.abhinav.otapulse.core.model.OtaHistoryEntry
 import com.abhinav.otapulse.core.model.OtaUpdate
+import com.abhinav.otapulse.core.model.matchesSearchQuery
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,21 +10,7 @@ import org.junit.Test
 class HistorySearchFilterTest {
 
     private fun filterHistory(historyList: List<OtaHistoryEntry>, searchQuery: String): List<OtaHistoryEntry> {
-        if (searchQuery.isBlank()) return historyList
-        val q = searchQuery.trim().lowercase()
-        return historyList.filter { entry ->
-            val ota = entry.otaUpdate
-            entry.deviceName.lowercase().contains(q) ||
-            entry.deviceName.removePrefix("Custom|").lowercase().contains(q) ||
-            entry.region.lowercase().contains(q) ||
-            ota.versionName?.lowercase()?.contains(q) == true ||
-            ota.realVersionName?.lowercase()?.contains(q) == true ||
-            ota.realOtaVersion?.lowercase()?.contains(q) == true ||
-            ota.componentVersion.lowercase().contains(q) ||
-            ota.otaTargetVersion?.lowercase()?.contains(q) == true ||
-            ota.realOsVersion?.lowercase()?.contains(q) == true ||
-            ota.oplusRomVersion?.lowercase()?.contains(q) == true
-        }
+        return historyList.filter { it.matchesSearchQuery(searchQuery) }
     }
 
     private fun createSampleEntry(

@@ -43,11 +43,6 @@ object AppUpdateDownloader {
                 }
 
                 val body = response.body
-                if (body == null) {
-                    emit(DownloadState.Error(Exception("Empty response body")))
-                    return@flow
-                }
-
                 val contentLength = body.contentLength()
                 body.byteStream().use { input ->
                     FileOutputStream(targetFile).use { output ->
