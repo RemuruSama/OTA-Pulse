@@ -100,6 +100,9 @@ class ZipRemoteParser(
         val buf = ByteBuffer.wrap(tail).order(ByteOrder.LITTLE_ENDIAN)
         // LOC64 layout: sig(4) + diskWithEOCD64(4) + eocd64Offset(8) + totalDisks(4)
         val eocd64AbsOffset = buf.getLong(loc64Pos + 8)
+        require(eocd64AbsOffset in 0L until (fileSize - 55)) {
+            "ZIP64 EOCD64 offset $eocd64AbsOffset is out of bounds (file size: $fileSize)"
+        }
 
         // EOCD64 is at minimum 56 bytes.
         val eocd64Bytes = http.fetchBytes(url, eocd64AbsOffset, eocd64AbsOffset + 55)

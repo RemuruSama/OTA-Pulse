@@ -8,6 +8,7 @@ import com.abhinav.otapulse.core.network.OtaResolver
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -375,6 +376,7 @@ class OkHttpDownloadEngine @Inject constructor(
                 DownloadResult.NetworkError(DownloadError.CONNECTION_TIMED_OUT, e)
             } catch (e: Exception) {
                 conn.disconnect()
+                if (e is CancellationException) throw e
                 if (pauseRequested[id] == true) DownloadResult.Paused
                 else DownloadResult.NetworkError(DownloadError.UNKNOWN_IO_ERROR, e)
             }
@@ -462,6 +464,7 @@ class OkHttpDownloadEngine @Inject constructor(
             updateRecord(completedRec)
             DownloadResult.Success
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             if (pauseRequested[id] == true) DownloadResult.Paused
             else DownloadResult.NetworkError(DownloadError.UNKNOWN_IO_ERROR, e)
         }

@@ -205,7 +205,7 @@ fun OtaDetailsSheet(
         if (workInfo?.state?.isFinished == true) {
             onClearStartingExtraction()
             kotlinx.coroutines.delay(1500)
-            if (activeWorkId == workInfo?.id) {
+            if (activeWorkId == workInfo.id) {
                 activeWorkId = null
             }
         }
@@ -213,14 +213,14 @@ fun OtaDetailsSheet(
 
     val isExtracting = (isStartingExtraction && activeWorkId == null && workInfo == null) ||
             (activeWorkId != null && workInfo?.state != WorkInfo.State.CANCELLED && workInfo?.state != WorkInfo.State.FAILED) ||
-            (workInfoFromTag != null && !workInfoFromTag!!.state.isFinished)
+            (workInfoFromTag?.state?.isFinished == false)
 
     val extractionProgress: Int? = remember(isExtracting, activeWorkId, workInfo) {
         when {
             !isExtracting -> null
             workInfo?.state == WorkInfo.State.SUCCEEDED -> 100
-            workInfo != null && !workInfo?.state!!.isFinished -> {
-                val p = workInfo?.progress?.getInt(PartitionExtractorWorker.PROGRESS_KEY, -1) ?: -1
+            workInfo != null && !workInfo.state.isFinished -> {
+                val p = workInfo.progress.getInt(PartitionExtractorWorker.PROGRESS_KEY, -1)
                 if (p != -1) p else null
             }
             else -> null

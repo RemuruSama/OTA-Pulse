@@ -55,6 +55,7 @@ object AppUpdateDownloader {
                         while (input.read(buffer).also { bytesRead = it } != -1) {
                             // Check for cancellation
                             if (!currentCoroutineContext().isActive) {
+                                targetFile.delete()
                                 return@flow
                             }
 
@@ -75,6 +76,7 @@ object AppUpdateDownloader {
                 }
 
                 if (totalBytesRead == 0L) {
+                    targetFile.delete()
                     emit(DownloadState.Error(IOException("Downloaded update payload is empty (0 bytes)")))
                     return@flow
                 }
@@ -85,6 +87,7 @@ object AppUpdateDownloader {
                 emit(DownloadState.Success(targetFile))
             }
         } catch (e: Exception) {
+            targetFile.delete()
             Log.e(TAG, "Failed to download app update", e)
             emit(DownloadState.Error(e))
         }
