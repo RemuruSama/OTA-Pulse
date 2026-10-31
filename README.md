@@ -1,43 +1,65 @@
 # OTA Pulse
 
-OTA Pulse is an Android app for discovering, downloading, and inspecting OTA packages for supported `OnePlus`, `Realme`, and `OPPO` devices. This repository also includes a static landing page at [index.html](https://remurusama.github.io/OTA-Pulse/).
+OTA Pulse is a modern, high-performance Android application for discovering, downloading, and inspecting official Over-The-Air (OTA) firmware packages for `OnePlus`, `Realme`, and `OPPO` (BBK) devices. The repository also includes a static landing page at [index.html](https://remurusama.github.io/OTA-Pulse/).
 
-> Request and download OTA packages from BBK server(s).
+> Request, inspect, stream, and extract partitions directly from official OEM OTA update servers without downloading full multi-gigabyte archives.
 
 ## What the App Does
 
-- Browse supported devices from built-in JSON catalog (148+ device definitions across OnePlus, Realme, and OPPO)
-- Mark favorite devices for quick access
-- Fetch and view OTA update metadata with rich details and partition extraction options
-- Download OTA packages with progress notifications (custom OkHttp download engine with pause/resume support)
-- Inspect OTA links using built-in edge-to-edge browser
-- Advanced tools:
-  - Manual Query
-  - Partition Extraction
-  - Link Resolver
-  - ARB Checker
-- Import / export custom device definitions and settings
-- Add custom device definitions
-- OTA query history tracking
-- Home update discovery flow with hardware model & SoC identification
-- Check for OTA Pulse app updates with background software update checks and boot persistence
-- 25+ localized regional language translations
-- High reliability with robust error handling, leak-free streams, thread-safe data persistence, and low-end hardware guards
+- **Device Catalog**: Browse and search 150+ built-in device definitions across OnePlus, Realme, and OPPO with regional variant filters (Global, India, Europe, China, North America, Sri Lanka)
+- **Favorites & Custom Devices**: Star frequently queried devices or define custom device profiles with full import/export backup support
+- **Rich OTA Metadata**: Fetch live firmware metadata, update changelogs, full/incremental package sizes, MD5 hashes, and download endpoints
+- **Custom Streaming Download Engine**: Multi-threaded OkHttp download manager with background foreground service supervision, pause/resume persistence, and notification controls
+- **Selective Partition Extraction**: Inspect remote ZIP central directories over HTTP byte-range requests to extract critical partitions (e.g. `boot.img`, `init_boot.img`, `vendor_boot.img`, `recovery.img`) without downloading full 8 GB archives
+- **Anti-Rollback (ARB) Protection**: Parse Qualcomm XBL and ELF headers directly from payloads before extraction to guard against firmware rollback bricks
+- **Advanced Diagnostic Tools**:
+  - _Manual Query_: Query arbitrary server parameters, components, and custom NV identifiers
+  - _Partition Extraction_: Direct payload manifest inspection and streaming extraction
+  - _Link Resolver_: Validate and resolve official CDN URLs
+  - _ARB Checker_: Anti-Rollback index inspection and safety warnings
+- **Query History**: Searchable, Room-backed query history with one-tap re-queries
+- **Hardware Identification**: Automatic local SoC and model detection on the Home update screen
+- **Self-Updating**: In-app background GitHub release update checks with boot persistence
+- **Global Localization**: 25+ regional languages supported out of the box
+- **Dynamic Theming**: 100% Jetpack Compose UI with Material Design 3, Material Kolor dynamic color extraction, and AMOLED pure black mode
 
 ## Tech Stack
 
-- Kotlin (Android)
-- Jetpack Compose (100% Compose UI with Material Design 3 and Material Kolor dynamic theming)
-- minSdk 29 • targetSdk 37 • compileSdk 37
-- Coroutines & Flow (Reactive state management)
-- Hilt (Dependency Injection)
-- WorkManager (with Hilt integration)
-- Room Database (Local Persistence)
-- OkHttp (Networking + Custom Download Engine with resume capabilities)
-- Markwon, Gson, Flexbox, Brotli
-- Protobuf Lite
-- XZ / Apache Commons Compress
-- AndroidX Navigation Compose, Lifecycle Compose, Dynamic Animation
+- **Language**: Kotlin 2.4.21
+- **UI Toolkit**: 100% Jetpack Compose (`composeBom = 2026.09.00`, Material 3 `1.5.0-beta02`, Material Kolor `5.0.1`)
+- **SDK Targets**: `minSdk = 29` (Android 10) • `targetSdk = 37` • `compileSdk = 37`
+- **Architecture**: MVI / MVVM with Coroutines & StateFlow
+- **Dependency Injection**: Hilt 2.60.1 + KSP 2.3.12
+- **Background Work**: WorkManager 2.12.0 (Hilt integration) & Custom Foreground Services
+- **Database & Persistence**: Room 2.8.5 + Jetpack DataStore Preferences
+- **Networking**: OkHttp 5.5.1 + Custom Streaming Range Engine
+- **Payload & Compression**: Brotli 0.1.2, Apache Commons Compress 1.28.0, XZ 1.12, Protobuf Lite 4.36.2
+- **Markdown & Serialization**: Markwon 4.6.2, Gson 2.15.0
+
+## Quick Start
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/RemuruSama/OTA-Pulse.git
+   cd OTA-Pulse
+   ```
+2. Open the project in Android Studio (Ladybug / Meerkat or newer recommended).
+3. (Optional) For signed release builds, create `keystore.properties` in the project root:
+   ```properties
+   STORE_PASSWORD=your_keystore_password
+   KEY_PASSWORD=your_key_password
+   ```
+4. Sync Gradle and run the `app` configuration on an Android 10+ (API 29+) device or emulator.
+
+## Commands
+
+| Command                          | Description                                                                       |
+| -------------------------------- | --------------------------------------------------------------------------------- |
+| `./gradlew assembleDebug`        | Build debug APK (`app/build/outputs/apk/debug/`)                                  |
+| `./gradlew assembleRelease`      | Build optimized release APK (`app/build/outputs/apk/release/`)                    |
+| `./gradlew test`                 | Run all 10 unit test suites across catalog, network, download, and crypto modules |
+| `./gradlew connectedAndroidTest` | Run instrumented tests on an active device or emulator                            |
+| `./gradlew lint`                 | Run Android lint analysis against `lint-baseline.xml`                             |
 
 ## Project Structure
 
@@ -45,90 +67,73 @@ OTA Pulse is an Android app for discovering, downloading, and inspecting OTA pac
 Otaupdater/
 ├─ app/
 │  ├─ build.gradle.kts
-│  └─ src/main/
-│     ├─ java/com/abhinav/otapulse/
-│     │  ├─ app/             # Application shell, MainActivity, MainViewModel, OtaPulseApp (Compose root)
-│     │  ├─ arb/             # Anti-rollback & extraction safety
-│     │  ├─ catalog/         # Device catalog logic & user persistence
-│     │  │  ├─ model/        # Shared models (PredefinedDevice, Region, etc.)
-│     │  │  └─ repository/   # JSON parsing, favorites, custom devices
-│     │  ├─ core/            # Shared infrastructure
-│     │  │  ├─ common/       # Utilities, crypto, permissions, mappers, OTA card & share helpers
-│     │  │  ├─ database/     # Room database configuration & type converters
-│     │  │  ├─ download/     # Custom OkHttp download engine & foreground service
-│     │  │  ├─ model/        # Shared domain models
-│     │  │  ├─ network/      # Networking primitives, OTA resolver, GitHub updater, app downloader
-│     │  │  ├─ notifications/ # Download notification helpers
-│     │  │  ├─ preferences/  # App & theme settings datastores and preferences
-│     │  │  ├─ receiver/     # Boot & download action receivers
-│     │  │  ├─ ui/           # Shared Compose design system components & holographic theme
-│     │  │  └─ worker/       # Background workers (downloads, update checks)
-│     │  ├─ di/              # Hilt dependency injection modules
-│     │  ├─ feature/         # User-facing product flows & Compose screens
-│     │  │  ├─ about/        # App info, social profiles, what's new sheet
-│     │  │  ├─ browser/      # In-app WebView browser activity and screen
-│     │  │  ├─ devicecatalog/ # Compose presentation screens (catalog browsing, OTA details sheet, add device)
-│     │  │  ├─ devices/      # Domain use cases & ViewModels for device catalog
-│     │  │  ├─ downloads/    # Download queue, file lifecycle, Compose downloads screen
-│     │  │  ├─ history/      # OTA query history tracking & browsing
-│     │  │  ├─ otatools/     # Manual Query, Partition Extraction, Link Resolver, ARB Checker screens
-│     │  │  ├─ settings/     # Theme, browser prefs, ARB toggle, import/export, libraries
-│     │  │  └─ updates/      # Home update discovery screen & state
-│     │  ├─ navigation/      # Compose Navigation host (OtaPulseNavGraph), screen routes & transitions
-│     │  └─ ota/             # OTA engine, payload, remote ZIP, resume
-│     └─ res/                # Drawables, layouts, and 25+ locale translations
-├─ OTAPulse/
-│  ├─ logo/                  # App logo assets
-│  └─ Screenshot/            # Store/README screenshots
-├─ devices/                  # JSON device catalog (oneplus.json, oppo.json, realme.json)
+│  └─ src/
+│     ├─ main/
+│     │  ├─ java/com/abhinav/otapulse/
+│     │  │  ├─ app/             # Application shell, MainActivity, MainViewModel, OtaPulseApp (Compose root)
+│     │  │  ├─ arb/             # Anti-rollback & extraction safety (XBL parser, ELF inspection)
+│     │  │  ├─ catalog/         # Device catalog logic, parser, favorites, custom devices
+│     │  │  ├─ core/            # Shared infrastructure
+│     │  │  │  ├─ common/       # Utilities, crypto, permissions, mappers, card generators
+│     │  │  │  ├─ database/     # Room database configuration & type converters
+│     │  │  │  ├─ download/     # Custom OkHttp streaming download engine & foreground service
+│     │  │  │  ├─ model/        # Shared domain models
+│     │  │  │  ├─ network/      # Networking primitives, OTA resolver, GitHub updater
+│     │  │  │  ├─ notifications/ # Notification channels & download helpers
+│     │  │  │  ├─ preferences/  # App & theme settings datastores
+│     │  │  │  ├─ receiver/     # Boot & download action receivers
+│     │  │  │  ├─ ui/           # Shared Compose design system & HolographicTheme
+│     │  │  │  └─ worker/       # Background workers (update checks)
+│     │  │  ├─ di/              # Hilt dependency injection modules
+│     │  │  ├─ feature/         # User-facing product flows & Compose screens
+│     │  │  │  ├─ about/        # App info, developer profiles, what's new sheet
+│     │  │  │  ├─ browser/      # In-app hardened WebView browser
+│     │  │  │  ├─ devicecatalog/ # Catalog browsing, filters, OTA details sheet, add device
+│     │  │  │  ├─ devices/      # Domain use cases & ViewModels for device catalog
+│     │  │  │  ├─ downloads/    # Download queue, file lifecycle, DownloadsScreen
+│     │  │  │  ├─ history/      # OTA query history tracking & browsing
+│     │  │  │  ├─ otatools/     # Manual Query, Partition Extraction, Link Resolver, ARB Checker
+│     │  │  │  ├─ settings/     # Theme, browser prefs, ARB toggle, import/export, libraries
+│     │  │  │  └─ updates/      # Home update discovery screen & state
+│     │  │  ├─ navigation/      # Compose Navigation host (OtaPulseNavGraph), Screen routes
+│     │  │  └─ ota/             # OTA engine, payload manifest, remote ZIP range parser, BsDiff
+│     │  └─ res/                # Density-qualified drawables and 25+ localized string resources
+│     └─ test/                  # Comprehensive unit test suites
+├─ devices/                     # JSON device catalog (oneplus.json, oppo.json, realme.json)
 ├─ gradle/
-│  └─ libs.versions.toml     # Version catalog
-├─ architecture.md
-├─ index.html                # Static landing page
+│  └─ libs.versions.toml        # Version catalog
+├─ architecture.md              # Deep architectural map, ownership rules, pressure points, and ADRs
+├─ index.html                   # Static landing page
 └─ settings.gradle.kts
 ```
 
-See [architecture.md](architecture.md) for the deeper package map, ownership rules, and runtime flow.
+## Architecture & Decisions
 
-## Android Features
+OTA Pulse enforces strict package ownership and modular boundaries. Read [architecture.md](architecture.md) for the complete package blueprint, runtime flow, resource layer details, pressure points, and documented architectural decisions (ADRs):
 
-- `feature/devicecatalog` & `feature/devices` — device browsing, region/variant filtering, favorites, OTA details sheet, custom device addition
-- `feature/downloads` — download queue with custom OkHttp engine, pause/resume flow, file lifecycle management
-- `feature/history` — Room-backed OTA query history tracking and browsing
-- `feature/updates` — home screen update discovery card with device codename and SoC details
-- `feature/otatools` — Manual Query, Partition Extraction, Link Resolver, and ARB Checker
-- `feature/browser` — edge-to-edge in-app WebView browser
-- `feature/settings` — holographic & monochrome theme preferences, browser settings, ARB toggle, import/export, open-source libraries
-- `feature/about` — project info, developer profiles, what's new changelog
+- **ADR-001**: Pure Jetpack Compose Migration and Removal of Legacy Views / ViewBinding
+- **ADR-002**: Custom OkHttp Download Engine with HTTP Range-Based Remote ZIP and Partition Extraction
+- **ADR-003**: Offline Bundled JSON Device Catalog with Local User Overrides
+- **ADR-004**: Pre-Extraction Anti-Rollback (ARB) Protection & XBL Parsing
 
-## Setup
+## Contributing
 
-1. Open the project in Android Studio.
-2. Create `keystore.properties` in the project root if you want signed release builds.
-3. Add:
+We welcome contributions! Please review the guidelines below:
 
-```properties
-STORE_PASSWORD=your_store_password
-KEY_PASSWORD=your_key_password
-```
-
-4. Sync Gradle.
-5. Run the `app` configuration on an Android 10+ device or emulator.
-
-## Notes for Contributors
-
-- keep device definitions in the top-level `devices/` JSON files and parser logic in `catalog/`
-- keep user-facing screens and UI components in `feature` (or `core/ui/components` if shared across multiple features)
-- keep navigation definitions and route declarations in `navigation/`
-- keep OTA parsing / extraction logic in `ota` and `arb`
-- move code into `core` only when it is genuinely shared across feature boundaries
-- the download engine lives in `core/download` — keep download infrastructure there
-- treat the root landing page as a separate web asset, not part of the Android runtime
+- **Adding Devices**: Add device definitions to `devices/oneplus.json`, `devices/oppo.json`, or `devices/realme.json`. Do not hardcode device entries in Kotlin files.
+- **UI Components**: Place feature-specific screens in `feature/<feature_name>/ui/`. Reusable cross-feature widgets belong in `core/ui/components/`.
+- **Navigation**: Register new screen destinations in `navigation/Screen.kt` and wire them into `navigation/OtaPulseNavGraph.kt`.
+- **OTA Engine & Safety**: Keep server request serialization in `core/network/Request.kt` and rollback/extraction logic in `ota/` and `arb/`.
+- **Architectural Changes**: When introducing major architectural changes or switching core libraries, document the decision and trade-offs under Architectural Decisions in [architecture.md](architecture.md).
+- **Testing**: Ensure all unit tests pass before submitting a pull request:
+  ```bash
+  ./gradlew test
+  ```
 
 ## Credits
 
-- [R0rt1z2/realme-ota](https://github.com/R0rt1z2/realme-ota)
+- [R0rt1z2/realme-ota](https://github.com/R0rt1z2/realme-ota) for foundational BBK protocol research
 
 ## Support
 
-> If you find this project useful, consider giving it a **star ⭐ on GitHub** — it helps improve visibility and SEO!
+If you find OTA Pulse useful, please consider giving it a **star ⭐ on GitHub** — it helps improve visibility and project reach!
