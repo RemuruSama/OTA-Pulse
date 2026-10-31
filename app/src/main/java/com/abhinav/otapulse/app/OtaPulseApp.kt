@@ -26,16 +26,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,12 +48,7 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -67,9 +58,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -85,7 +73,6 @@ import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 import com.abhinav.otapulse.core.ui.theme.ThemeMode
 import com.abhinav.otapulse.core.ui.theme.HoloPrimary
 import com.abhinav.otapulse.core.ui.theme.HoloSecondary
-import com.abhinav.otapulse.core.ui.theme.holographicEdgeBrush
 import com.abhinav.otapulse.core.common.HapticType
 import com.abhinav.otapulse.core.common.haptic
 import com.abhinav.otapulse.navigation.OtaPulseNavGraph
@@ -253,12 +240,12 @@ fun OtaPulseApp(
                 )
             }
 
-            if (whatsNewData != null) {
+            whatsNewData?.let { (version, changelog) ->
                 WhatsNewSheet(
                     isVisible = true,
                     onDismiss = { whatsNewData = null },
-                    version = whatsNewData!!.first,
-                    changelog = whatsNewData!!.second
+                    version = version,
+                    changelog = changelog
                 )
             }
 
@@ -303,10 +290,6 @@ private fun OtaPulseBottomBar(
                         Color(0xFF0D0D1A).copy(alpha = 0.88f)
                     else
                         MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)
-                )
-                // Only apply shadow on Material mode - dark theme shadow is neutral (black)
-                .then(
-                    if (!isHolographic) Modifier.then(Modifier) else Modifier
                 )
         ) {
             Row(

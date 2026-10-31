@@ -41,8 +41,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.abhinav.otapulse.R
 import com.abhinav.otapulse.core.common.PermissionHelper
-import com.abhinav.otapulse.core.common.openExternalBrowser
-import com.abhinav.otapulse.core.common.setHapticClickListener
 import com.abhinav.otapulse.core.notifications.DownloadNotificationHelper
 import com.abhinav.otapulse.core.preferences.AppSettingsPreferences
 import com.abhinav.otapulse.core.preferences.ThemePreferences
@@ -58,7 +56,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -77,9 +74,6 @@ class MainActivity : AppCompatActivity() {
     lateinit var appUpdateRepository: AppUpdateRepository
 
     @Inject
-    lateinit var okHttpClient: OkHttpClient
-
-    @Inject
     lateinit var themePreferences: ThemePreferences
 
     @Inject
@@ -90,8 +84,6 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "MainActivity"
         const val ACTION_OPEN_DOWNLOADS = "com.abhinav.otapulse.ACTION_OPEN_DOWNLOADS"
-        private const val OTA_PULSE_REPO_URL = "https://github.com/RemuruSama/OTA-Pulse"
-        private const val DONATION_URL = "https://paypal.me/Abhinavftp?country.x=IN&locale.x=en_GB"
     }
 
     private var currentSetupDialog: AlertDialog? = null

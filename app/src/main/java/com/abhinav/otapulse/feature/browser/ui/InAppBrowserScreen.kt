@@ -145,6 +145,17 @@ fun InAppBrowserScreen(
     var currentUrl by remember { mutableStateOf(initialUrl) }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
 
+    fun applyDesktopSettings(desktop: Boolean) {
+        webViewInstance?.apply {
+            settings.apply {
+                userAgentString = if (desktop) buildDesktopUserAgent(defaultUserAgent) else defaultUserAgent
+                loadWithOverviewMode = desktop
+                useWideViewPort = desktop
+            }
+            if (!url.isNullOrBlank()) reload()
+        }
+    }
+
     LaunchedEffect(screenWidthDp) {
         val shouldUseWide = screenWidthDp >= 840
         if (wideWindowDesktopMode != shouldUseWide) {
@@ -152,14 +163,7 @@ fun InAppBrowserScreen(
             val newEffective = manualDesktopMode || wideWindowDesktopMode
             if (effectiveDesktopMode != newEffective) {
                 effectiveDesktopMode = newEffective
-                webViewInstance?.apply {
-                    settings.apply {
-                        userAgentString = if (effectiveDesktopMode) buildDesktopUserAgent(defaultUserAgent) else defaultUserAgent
-                        loadWithOverviewMode = effectiveDesktopMode || wideWindowDesktopMode
-                        useWideViewPort = effectiveDesktopMode || wideWindowDesktopMode
-                    }
-                    if (!url.isNullOrBlank()) reload()
-                }
+                applyDesktopSettings(newEffective)
             }
         }
     }
@@ -171,14 +175,7 @@ fun InAppBrowserScreen(
             .apply()
         val newEffective = manualDesktopMode || wideWindowDesktopMode
         effectiveDesktopMode = newEffective
-        webViewInstance?.apply {
-            settings.apply {
-                userAgentString = if (effectiveDesktopMode) buildDesktopUserAgent(defaultUserAgent) else defaultUserAgent
-                loadWithOverviewMode = effectiveDesktopMode || wideWindowDesktopMode
-                useWideViewPort = effectiveDesktopMode || wideWindowDesktopMode
-            }
-            if (!url.isNullOrBlank()) reload()
-        }
+        applyDesktopSettings(newEffective)
         view.haptic(HapticType.CLICK)
     }
 

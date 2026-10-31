@@ -56,6 +56,15 @@ object OtaUtils {
         'K' to 70
     )
 
+    private val NV_SUFFIX_REGEX = Regex("NV[0-9A-Z]{2}$", RegexOption.IGNORE_CASE)
+    private val TIMESTAMP_REGEX = Regex("""(?:_|\.)(20\d{10})(?:$|[._])""")
+    private val BUILD_NUMBER_REGEX = Regex("""[._][A-Za-z]\.(\d+)""")
+    private val LETTER_PATTERNS = listOf(
+        Regex("""_11[._]([A-Za-z])\."""),
+        Regex("""\b11[._]([A-Za-z])\."""),
+        Regex("""(?:\.|\b)([A-Za-z])\.\d+""")
+    )
+
     /**
      * Extracts the clean hardware base model string from a raw model name or identifier
      * by stripping regional suffixes (EEA, IN, etc.), version markers, and NV tags.
@@ -68,7 +77,7 @@ object OtaUtils {
                 break
             }
         }
-        return baseModel.replace(Regex("NV[0-9A-Z]{2}$", RegexOption.IGNORE_CASE), "")
+        return baseModel.replace(NV_SUFFIX_REGEX, "")
     }
 
     /**
@@ -230,12 +239,7 @@ object OtaUtils {
     }
 
     private fun extractLetter(version: String): Char? {
-        val patterns = listOf(
-            Regex("""_11[._]([A-Za-z])\."""),
-            Regex("""\b11[._]([A-Za-z])\."""),
-            Regex("""(?:\.|\b)([A-Za-z])\.\d+""")
-        )
-        for (pattern in patterns) {
+        for (pattern in LETTER_PATTERNS) {
             val match = pattern.find(version)?.groupValues?.getOrNull(1)
             if (!match.isNullOrBlank()) {
                 return match.first().uppercaseChar()
@@ -245,12 +249,12 @@ object OtaUtils {
     }
 
     private fun extractTimestamp(version: String): Long? {
-        val match = Regex("""(?:_|\.)(20\d{10})(?:$|[._])""").find(version)?.groupValues?.getOrNull(1)
+        val match = TIMESTAMP_REGEX.find(version)?.groupValues?.getOrNull(1)
         return match?.toLongOrNull()
     }
 
     private fun extractBuildNumber(version: String): Int? {
-        val match = Regex("""[._][A-Za-z]\.(\d+)""").find(version)?.groupValues?.getOrNull(1)
+        val match = BUILD_NUMBER_REGEX.find(version)?.groupValues?.getOrNull(1)
         return match?.toIntOrNull()
     }
 }

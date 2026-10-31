@@ -18,6 +18,14 @@ import java.text.DecimalFormat
 object DeviceUtils {
     private const val TAG = "DeviceUtils"
 
+    private val MY_REGION_REGEX = Regex("""X00([A-Z]{2})00|X([A-Z]{2})0000""")
+    private val OTA_LETTER_PATTERNS = listOf(
+        Regex("""_11[._]([A-Za-z])\."""),
+        Regex("""\b11[._]([A-Za-z])\.""")
+    )
+    private val CPU_FILE_REGEX = Regex("cpu[0-9]+")
+    private val DIGITS_REGEX = Regex("""(\d+)""")
+
     // Changed to Public so Fragments can use it for Auto-Fill
     fun getSystemProperty(key: String): String {
         return try {
@@ -75,7 +83,7 @@ object DeviceUtils {
         for (prop in myRegionVersionProps) {
             val valStr = getSystemProperty(prop).trim().uppercase()
             if (valStr.isNotBlank() && valStr != "UNKNOWN") {
-                val match = Regex("""X00([A-Z]{2})00|X([A-Z]{2})0000""").find(valStr)
+                val match = MY_REGION_REGEX.find(valStr)
                 val code = match?.groupValues?.drop(1)?.firstOrNull { it.isNotBlank() }
                 if (!code.isNullOrBlank()) return code
             }
@@ -140,10 +148,6 @@ object DeviceUtils {
     }
 
     fun getOtaVersionLetter(): String {
-        val patterns = listOf(
-            Regex("""_11[._]([A-Z])\.""", RegexOption.IGNORE_CASE),
-            Regex("""\b11[._]([A-Z])\.""", RegexOption.IGNORE_CASE)
-        )
         val candidates = listOf(
             getDisplayOtaVersion(),
             getOtaVersion(),
@@ -153,7 +157,7 @@ object DeviceUtils {
 
         for (candidate in candidates) {
             if (candidate.isBlank()) continue
-            for (pattern in patterns) {
+            for (pattern in OTA_LETTER_PATTERNS) {
                 val letter = pattern.find(candidate)?.groupValues?.getOrNull(1)?.uppercase()
                 if (!letter.isNullOrBlank()) return letter
             }
@@ -220,31 +224,6 @@ object DeviceUtils {
         }
     }
 
-    private fun getBatteryCapacityMah(context: Context): Long? {
-        try {
-            val psRoot = File("/sys/class/power_supply")
-            if (psRoot.exists() && psRoot.isDirectory) {
-                // Simplified safe check
-            }
-        } catch (e: SecurityException) {
-            Log.e(TAG, "SELinux blocked access to /sys/class/power_supply: ${e.message}")
-        } catch (e: Exception) {
-            Log.e(TAG, "Generic error scanning /sys/class/power_supply", e)
-        }
-
-        try {
-            val ppClass = Class.forName("com.android.internal.os.PowerProfile")
-            val ctor = ppClass.getConstructor(Context::class.java)
-            val powerProfile = ctor.newInstance(context)
-            val method = ppClass.getMethod("getBatteryCapacity")
-            val cap = method.invoke(powerProfile) as? Double
-            if (cap != null && cap > 0) return cap.toLong()
-        } catch (e: Exception) {
-            // Ignore
-        }
-        return null
-    }
-
     fun getBatteryInfo(context: Context): String {
         return try {
             val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
@@ -256,8 +235,7 @@ object DeviceUtils {
             val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
 
             val chargingStatus = if (isCharging) "Charging" else "Not Charging"
-            val baseInfo = "$batteryLevel% ($chargingStatus)"
-            baseInfo
+            "$batteryLevel% ($chargingStatus)"
         } catch (e: Exception) {
             Log.e(TAG, "Error getting battery info", e)
             "Unknown"
@@ -282,7 +260,7 @@ object DeviceUtils {
         return try {
             val cpuClusters = mutableMapOf<Long, Int>()
             val cpuDir = File("/sys/devices/system/cpu/")
-            val cpuFiles = cpuDir.listFiles { _, name -> name.matches(Regex("cpu[0-9]+")) } ?: return "Unknown"
+            val cpuFiles = cpuDir.listFiles { _, name -> name.matches(CPU_FILE_REGEX) } ?: return "Unknown"
             cpuFiles.forEach { cpuFile ->
                 val maxFreqFile = File(cpuFile, "cpufreq/cpuinfo_max_freq")
                 if (maxFreqFile.exists() && maxFreqFile.canRead()) {
@@ -332,7 +310,7 @@ object DeviceUtils {
             val raw = getSystemProperty(key).trim()
             if (raw.isBlank()) continue
             // Extract the first numeric group (handles "V17.0.0", "ColorOS 17.0", "17.0", "7.0", "6.0")
-            val match = Regex("""(\d+)""").find(raw)
+            val match = DIGITS_REGEX.find(raw)
             val major = match?.groupValues?.getOrNull(1)?.toIntOrNull()
             if (major != null && major > 0) return major
         }

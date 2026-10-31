@@ -64,21 +64,13 @@ class ThemePreferences @Inject constructor(
 
     fun getThemeSettings(): ThemeSettings {
         val modeStr = prefs.getString(PREF_THEME_MODE, ThemeMode.MATERIAL_YOU.name) ?: ThemeMode.MATERIAL_YOU.name
-        val themeMode = try {
-            ThemeMode.valueOf(modeStr)
-        } catch (e: Exception) {
-            ThemeMode.MATERIAL_YOU
-        }
+        val themeMode = runCatching { ThemeMode.valueOf(modeStr) }.getOrDefault(ThemeMode.MATERIAL_YOU)
         val nightMode = prefs.getInt(PREF_NIGHT_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
         val amoledDark = prefs.getBoolean(PREF_AMOLED_MODE, false)
         val dynamicColor = prefs.getBoolean(PREF_DYNAMIC_COLOR, true)
         val seedColor = prefs.getLong(PREF_SEED_COLOR, 0xFFBA1A1A)
         val paletteStyleStr = prefs.getString(PREF_PALETTE_STYLE, PaletteStyle.TonalSpot.name) ?: PaletteStyle.TonalSpot.name
-        val paletteStyle = try {
-            PaletteStyle.valueOf(paletteStyleStr)
-        } catch (e: Exception) {
-            PaletteStyle.TonalSpot
-        }
+        val paletteStyle = runCatching { PaletteStyle.valueOf(paletteStyleStr) }.getOrDefault(PaletteStyle.TonalSpot)
 
         return ThemeSettings(
             themeMode = themeMode,

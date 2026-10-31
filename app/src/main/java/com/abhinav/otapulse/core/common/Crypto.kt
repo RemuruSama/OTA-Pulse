@@ -69,7 +69,10 @@ object Crypto {
     }
 
     fun encryptCtrV1(data: String): String {
-        val pseudoKey = (0..9).random().toString() + (1..14).map { ('0'..'9').random() }.joinToString("")
+        val pseudoKey = buildString(15) {
+            append((0..9).random())
+            repeat(14) { append(('0'..'9').random()) }
+        }
         val key = getKey(pseudoKey)
         val md = MessageDigest.getInstance("MD5")
         val iv = md.digest(key)
@@ -110,7 +113,10 @@ object Crypto {
     }
 
     fun encryptEcb(data: String): String {
-        val pseudoKey = (0..9).random().toString() + (1..14).map { ('a'..'z').random() }.joinToString("")
+        val pseudoKey = buildString(15) {
+            append((0..9).random())
+            repeat(14) { append(('a'..'z').random()) }
+        }
         val key = getKey(pseudoKey)
         val encrypted = encryptAesEcb(data.toByteArray(Charsets.UTF_8), key)
         return Base64.getEncoder().encodeToString(encrypted) + pseudoKey

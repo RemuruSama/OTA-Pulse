@@ -43,8 +43,9 @@ class Request(
         properties["region"] = region
         properties["imei"] = imei0 ?: Data.defaultBody["imei"]!!
         properties["imei1"] = imei1 ?: Data.defaultBody["imei1"]!!
-        properties["otaPrefix"] = firmwareVersion.split("_").take(2).joinToString("_")
-        properties["romVersion"] = firmwareVersion.split("_").take(2).joinToString("_")
+        val otaPrefix = firmwareVersion.split("_").take(2).joinToString("_")
+        properties["otaPrefix"] = otaPrefix
+        properties["romVersion"] = otaPrefix
         properties["nvId"] = nvIdentifier ?: "0"
         properties["language"] = language ?: "en-EN"
         properties["gray"] = gray.toString()
@@ -77,10 +78,10 @@ class Request(
         // On Android 17 / ColorOS 17, realme UI and OxygenOS merge into base ColorOS,
         // so all supported devices query as unified ColorOS (isRealme = "0").
         val (androidVer, cosVer) = when {
-            ruiVersion >= 11 -> Pair(ruiVersion, ruiVersion)
-            ruiVersion >= 6 -> Pair(10 + ruiVersion, 10 + ruiVersion)
-            ruiVersion == 1 -> Pair(10, 7)
-            else -> Pair(10 + ruiVersion - 1, 11 + ruiVersion - 2)
+            ruiVersion >= 11 -> ruiVersion to ruiVersion
+            ruiVersion >= 6 -> 10 + ruiVersion to 10 + ruiVersion
+            ruiVersion == 1 -> 10 to 7
+            else -> 10 + ruiVersion - 1 to 11 + ruiVersion - 2
         }
         properties["androidVersion"] = if (androidVer >= 17) "Android $androidVer" else "Android${androidVer}.0"
         properties["colorOSVersion"] = if (cosVer >= 17) "ColorOS $cosVer.0" else "ColorOS$cosVer"

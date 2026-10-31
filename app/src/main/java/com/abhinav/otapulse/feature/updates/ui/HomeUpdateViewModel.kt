@@ -96,12 +96,12 @@ class HomeUpdateViewModel @Inject constructor(
         val detectedRegion = DeviceUtils.getDeviceRegion()
         val buildType = DeviceUtils.getBuildType()
 
-        val defaultModel = if (model.isNotBlank()) model else "RMX3840"
-        val defaultName = if (name.isNotBlank()) name else defaultModel
-        val defaultMarket = if (marketName.isNotBlank()) marketName else defaultName
-        val defaultLetter = if (otaVersionLetter.isNotBlank()) otaVersionLetter else "A"
+        val defaultModel = model.ifBlank { "RMX3840" }
+        val defaultName = name.ifBlank { defaultModel }
+        val defaultMarket = marketName.ifBlank { defaultName }
+        val defaultLetter = otaVersionLetter.ifBlank { "A" }
         val defaultReq = if (isOnePlusDevice()) "taste" else "manual"
-        val defaultRegion = if (detectedRegion.isNotBlank()) detectedRegion else OtaUtils.inferRegionFromNvId(nvId)
+        val defaultRegion = detectedRegion.ifBlank { OtaUtils.inferRegionFromNvId(nvId) }
 
         _uiState.update {
             it.copy(
@@ -187,12 +187,10 @@ class HomeUpdateViewModel @Inject constructor(
             return
         }
 
-        val selectedRegion = _uiState.value.deviceRegion.trim().ifBlank { OtaUtils.inferRegionFromNvId(nvIdInput) }
-        val region = selectedRegion
-        val apiModelParam = if (name.isNotBlank()) name else model
-        val finalNvId = nvIdInput
+        val region = _uiState.value.deviceRegion.trim().ifBlank { OtaUtils.inferRegionFromNvId(nvIdInput) }
+        val apiModelParam = name.ifBlank { model }
 
-        val customSearchOrder = OtaUtils.getServerSearchOrder(selectedRegion, finalNvId)
+        val customSearchOrder = OtaUtils.getServerSearchOrder(region, nvIdInput)
         val currentLetter = _uiState.value.versionLetter.trim().ifBlank { "A" }
         val letters = OtaUtils.prioritizeLetters(currentLetter)
 
@@ -201,12 +199,12 @@ class HomeUpdateViewModel @Inject constructor(
 
             val detectedRui = DeviceUtils.getRuiVersion(fallback = 7)
             val dummyDevice = Device(
-                name = "Custom|" + apiModelParam,
+                name = "Custom|$apiModelParam",
                 ruiVersion = detectedRui,
                 imei = "0",
                 beta = false,
                 imageResId = null,
-                firmwareGroups = emptyMap<String, List<RegionVariant>>(),
+                firmwareGroups = emptyMap(),
                 isFavorite = false,
                 isCustom = true
             )
@@ -217,7 +215,7 @@ class HomeUpdateViewModel @Inject constructor(
 
             val successfulResults: List<ServerResult> = coroutineScope {
                 letters.flatMap { l ->
-                    val otaVersion = OtaUtils.constructOtaString(model, finalNvId, l)
+                    val otaVersion = OtaUtils.constructOtaString(model, nvIdInput, l)
                     customSearchOrder.map { server ->
                         async {
                             val regionVariant = RegionVariant(
@@ -226,7 +224,7 @@ class HomeUpdateViewModel @Inject constructor(
                                 productName = apiModelParam,
                                 firmwareVersion = otaVersion,
                                 region = server,
-                                nvId = finalNvId.takeIf { it.isNotBlank() },
+                                nvId = nvIdInput.takeIf { it.isNotBlank() },
                                 language = "en-EN"
                             )
                             runCatching {
@@ -234,10 +232,9 @@ class HomeUpdateViewModel @Inject constructor(
                                     .getOrThrow()
                                     .let { ota ->
                                         val enriched = if (isArbDetectionEnabled) {
-                                            val arbInfo = arbLookupService.lookupByUrl(ota.downloadUrl)
-                                            if (arbInfo != null) {
+                                            arbLookupService.lookupByUrl(ota.downloadUrl)?.let { arbInfo ->
                                                 ota.copy(arbStatus = arbInfo.toDisplayString())
-                                            } else ota
+                                            } ?: ota
                                         } else {
                                             ota.copy(arbStatus = "N/A")
                                         }

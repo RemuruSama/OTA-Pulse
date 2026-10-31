@@ -76,10 +76,10 @@ object OtaResolver {
                     val token = "filename="
                     val index = contentDisposition.indexOf(token)
                     if (index >= 0) {
-                        var filename = contentDisposition.substring(index + token.length).split(';')[0].trim()
-                        if (filename.startsWith("\"") && filename.endsWith("\"") && filename.length >= 2) {
-                            filename = filename.substring(1, filename.length - 1)
-                        }
+                        val filename = contentDisposition.substring(index + token.length)
+                            .substringBefore(';')
+                            .trim()
+                            .removeSurrounding("\"")
                         if (filename.isNotBlank()) {
                             contentDispositionFileName = filename
                         }

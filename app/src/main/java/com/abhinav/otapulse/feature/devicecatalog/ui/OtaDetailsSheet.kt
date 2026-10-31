@@ -18,9 +18,17 @@ package com.abhinav.otapulse.feature.devicecatalog.ui
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.abhinav.otapulse.core.preferences.AppSettingsPreferences
+import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -31,47 +39,37 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.AltRoute
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material.icons.automirrored.rounded.AltRoute
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import com.abhinav.otapulse.core.ui.ApplyDialogBlurEffect
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -81,43 +79,48 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
-import com.abhinav.otapulse.arb.worker.PartitionExtractorWorker
-import java.util.UUID
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.abhinav.otapulse.R
-import android.widget.Toast
+import com.abhinav.otapulse.arb.worker.PartitionExtractorWorker
+import com.abhinav.otapulse.core.common.FormatUtils
 import com.abhinav.otapulse.core.common.HapticType
 import com.abhinav.otapulse.core.common.haptic
-import androidx.compose.ui.platform.LocalView
-import com.abhinav.otapulse.core.common.FormatUtils
 import com.abhinav.otapulse.core.model.OtaUpdate
+import com.abhinav.otapulse.core.preferences.AppSettingsPreferences
+import com.abhinav.otapulse.core.ui.ApplyDialogBlurEffect
 import com.abhinav.otapulse.core.ui.components.OtaCard
-import com.abhinav.otapulse.core.ui.components.OtaOutlinedButton
 import com.abhinav.otapulse.core.ui.components.OtaPrimaryButton
 import com.abhinav.otapulse.core.ui.components.OtaTextField
 import com.abhinav.otapulse.core.ui.components.OtaTonalButton
-import com.abhinav.otapulse.core.ui.components.ProgressSheet
 import com.abhinav.otapulse.core.ui.components.WavyProgressIndicator
+import com.abhinav.otapulse.core.ui.theme.OtaPulseMotion
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 import com.abhinav.otapulse.ota.payload.PartitionInfo
+import java.util.UUID
 
 data class PartitionSelectDialogData(
     val url: String,
     val versionName: String,
     val partitions: List<PartitionInfo>
 )
+
+private fun buildExtractionTag(partitions: Collection<PartitionInfo>): String =
+    if (partitions.isNotEmpty()) "extraction_${partitions.joinToString("_") { it.name }}" else ""
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -179,9 +182,7 @@ fun OtaDetailsSheet(
         }
     }
 
-    val tag = remember(selectedPartitions) {
-        if (selectedPartitions.isNotEmpty()) "extraction_${selectedPartitions.map { it.name }.joinToString("_")}" else ""
-    }
+    val tag = remember(selectedPartitions) { buildExtractionTag(selectedPartitions) }
     val workInfoFromTag by produceState<WorkInfo?>(initialValue = null, tag) {
         if (tag.isNotEmpty()) {
             WorkManager.getInstance(context)
@@ -255,7 +256,7 @@ fun OtaDetailsSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                val rawVersion = ota.versionName?.ifBlank { stringResource(R.string.unknown_version) } ?: stringResource(R.string.unknown_version)
+                val rawVersion = ota.versionName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown_version)
                 val cleanVersion = rawVersion.substringBefore(" [").trim()
                 val metadataStr = if (rawVersion.contains("[")) rawVersion.substringAfter("[").substringBefore("]").trim() else ""
 
@@ -277,33 +278,22 @@ fun OtaDetailsSheet(
                     )
                     if (metadataStr.isNotBlank()) {
                         Spacer(modifier = Modifier.height(6.dp))
-                        val tags = metadataStr.split("•").map { it.trim() }.filter { it.isNotBlank() }
+                        val tags = metadataStr.split("•").mapNotNull { it.trim().takeIf { tag -> tag.isNotEmpty() } }
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             tags.forEach { tag ->
-                                val isBranch = tag.startsWith("Branch", ignoreCase = true)
-                                val isServer = tag.startsWith("Server", ignoreCase = true)
-
-                                val (bgColor, textColor, icon) = when {
-                                    isBranch -> Triple(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                        MaterialTheme.colorScheme.primary,
-                                        Icons.AutoMirrored.Rounded.AltRoute
-                                    )
-                                    isServer -> Triple(
-                                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
-                                        MaterialTheme.colorScheme.tertiary,
-                                        Icons.Rounded.Dns
-                                    )
-                                    else -> Triple(
-                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.12f),
-                                        MaterialTheme.colorScheme.secondary,
-                                        Icons.Rounded.Tune
-                                    )
+                                val (textColor, icon) = when {
+                                    tag.startsWith("Branch", ignoreCase = true) ->
+                                        MaterialTheme.colorScheme.primary to Icons.AutoMirrored.Rounded.AltRoute
+                                    tag.startsWith("Server", ignoreCase = true) ->
+                                        MaterialTheme.colorScheme.tertiary to Icons.Rounded.Dns
+                                    else ->
+                                        MaterialTheme.colorScheme.secondary to Icons.Rounded.Tune
                                 }
+                                val bgColor = textColor.copy(alpha = 0.12f)
 
                                 Surface(
                                     color = bgColor,
@@ -360,34 +350,32 @@ fun OtaDetailsSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             // Upgrade Tips Banner (ColorOS 17 / New Features)
-            if (!ota.upgradeTips.isNullOrBlank() || !ota.firstTitle.isNullOrBlank()) {
-                val tipText = ota.upgradeTips?.replace("%s", "")?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: ota.firstTitle?.lines()?.firstOrNull()?.trim() ?: ""
-                if (tipText.isNotBlank()) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
+            val tipText = ota.upgradeTips?.replace("%s", "")?.trim()?.takeIf { it.isNotEmpty() }
+                ?: ota.firstTitle?.lineSequence()?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+            if (!tipText.isNullOrBlank()) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Description,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = tipText,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.Description,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = tipText,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
             }
@@ -465,7 +453,7 @@ fun OtaDetailsSheet(
                             }
                             val arbStatusText = ota.arbStatus ?: "N/A"
                             val arbColor = when {
-                                arbStatusText.equals("Safe", ignoreCase = true) || arbStatusText.startsWith("Safe", ignoreCase = true) -> OtaPulseTheme.extendedColors.arbSafe
+                                arbStatusText.startsWith("Safe", ignoreCase = true) -> OtaPulseTheme.extendedColors.arbSafe
                                 arbStatusText.contains("Protected", ignoreCase = true) -> OtaPulseTheme.extendedColors.arbWarning
                                 else -> MaterialTheme.colorScheme.onSurface
                             }
@@ -500,7 +488,7 @@ fun OtaDetailsSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = ota.nvId16?.ifBlank { "N/A" } ?: "N/A",
+                                text = ota.nvId16?.takeIf { it.isNotBlank() } ?: "N/A",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -513,7 +501,7 @@ fun OtaDetailsSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = ota.oplusSeparateSoft?.ifBlank { "N/A" } ?: "N/A",
+                                text = ota.oplusSeparateSoft?.takeIf { it.isNotBlank() } ?: "N/A",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -559,7 +547,7 @@ fun OtaDetailsSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = ota.otaTargetVersion?.ifBlank { null } ?: ota.realOtaVersion?.ifBlank { null } ?: "N/A",
+                            text = ota.otaTargetVersion?.takeIf { it.isNotBlank() } ?: ota.realOtaVersion?.takeIf { it.isNotBlank() } ?: "N/A",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -581,7 +569,7 @@ fun OtaDetailsSheet(
                 OtaTonalButton(
                     text = stringResource(R.string.btn_changelog),
                     onClick = { onViewChangelog(ota.panelUrl) },
-                    icon = Icons.Rounded.OpenInNew,
+                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -635,19 +623,9 @@ fun OtaDetailsSheet(
                             val pillText = when {
                                 isFetchingPartitions -> stringResource(R.string.partition_loading_msg)
                                 isExtracting -> {
-                                    if (extractionProgress != null && extractionProgress in 0..100) {
-                                        if (selectedPartitions.size == 1) {
-                                            "Extracting ${selectedPartitions.first().name} ($extractionProgress%)..."
-                                        } else {
-                                            "Extracting ${selectedPartitions.size} partitions ($extractionProgress%)..."
-                                        }
-                                    } else {
-                                        if (selectedPartitions.size == 1) {
-                                            "Extracting ${selectedPartitions.first().name}..."
-                                        } else {
-                                            "Extracting ${selectedPartitions.size} partitions..."
-                                        }
-                                    }
+                                    val target = if (selectedPartitions.size == 1) selectedPartitions.first().name else "${selectedPartitions.size} partitions"
+                                    val progressSuffix = if (extractionProgress != null && extractionProgress in 0..100) " ($extractionProgress%)" else ""
+                                    "Extracting $target$progressSuffix..."
                                 }
                                 selectedPartitions.isNotEmpty() -> {
                                     if (selectedPartitions.size == 1) {
@@ -712,9 +690,14 @@ fun OtaDetailsSheet(
                     }
                 }
 
-                androidx.compose.material3.Button(
+                val canCancelExtraction = isExtracting && extractionProgress != 100
+                val canStartExtraction = !isExtracting && !isFetchingPartitions && selectedPartitions.isNotEmpty() &&
+                        (cachedPartitionDialogData != null || partitionDialogData != null)
+                val isExtractButtonEnabled = canCancelExtraction || canStartExtraction
+
+                Button(
                     onClick = {
-                        if (isExtracting && extractionProgress != 100) {
+                        if (canCancelExtraction) {
                             view.haptic(HapticType.CLICK)
                             val idToCancel = activeWorkId ?: workInfo?.id
                             if (idToCancel != null) {
@@ -740,20 +723,20 @@ fun OtaDetailsSheet(
                             }
                         }
                     },
-                    enabled = (isExtracting && extractionProgress != 100) || ((cachedPartitionDialogData != null || partitionDialogData != null) && selectedPartitions.isNotEmpty() && !isExtracting && !isFetchingPartitions),
+                    enabled = isExtractButtonEnabled,
                     shape = RoundedCornerShape(8.dp),
-                    colors = if (isExtracting && extractionProgress != 100) {
-                        androidx.compose.material3.ButtonDefaults.buttonColors(
+                    colors = if (canCancelExtraction) {
+                        ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer
                         )
                     } else {
-                        androidx.compose.material3.ButtonDefaults.buttonColors()
+                        ButtonDefaults.buttonColors()
                     },
                     modifier = Modifier
                         .width(88.dp)
                         .fillMaxHeight(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)
+                    contentPadding = PaddingValues(horizontal = 4.dp)
                 ) {
                     Text(
                         text = if (isExtracting) {
@@ -821,11 +804,13 @@ fun PartitionSelectDialog(
     var searchQuery by remember { mutableStateOf("") }
 
     val filteredPartitions = remember(data.partitions, searchQuery) {
-        if (searchQuery.isBlank()) {
-            data.partitions.sortedBy { it.name }
+        val query = searchQuery.trim()
+        val list = if (query.isEmpty()) {
+            data.partitions
         } else {
-            data.partitions.filter { it.name.contains(searchQuery.trim(), ignoreCase = true) }.sortedBy { it.name }
+            data.partitions.filter { it.name.contains(query, ignoreCase = true) }
         }
+        list.sortedBy { it.name }
     }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -926,7 +911,7 @@ fun PartitionSelectDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(filteredPartitions, key = { it.name }) { partition ->
-                    val isSelected = selectedPartitions.contains(partition)
+                    val isSelected = partition in selectedPartitions
                     val sizeColor = Color(FormatUtils.getSizeColor(partition.sizeBytes))
                     val sizeCategory = FormatUtils.getSizeCategory(partition.sizeBytes)
 
@@ -951,10 +936,10 @@ fun PartitionSelectDialog(
                             // Left vertical accent bar
                             Box(
                                 modifier = Modifier
-                                    .width(4.dp)
-                                    .heightIn(min = 64.dp)
-                                    .fillMaxHeight()
-                                    .background(sizeColor)
+                                .width(4.dp)
+                                .heightIn(min = 64.dp)
+                                .fillMaxHeight()
+                                .background(sizeColor)
                             )
 
                             Column(
@@ -1025,24 +1010,24 @@ fun PartitionSelectDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val allDisplayedSelected = filteredPartitions.isNotEmpty() && filteredPartitions.all { selectedPartitions.contains(it) }
+                    val allDisplayedSelected = filteredPartitions.isNotEmpty() && filteredPartitions.all { it in selectedPartitions }
 
                     OtaTonalButton(
                         text = if (allDisplayedSelected) stringResource(R.string.partition_extraction_deselect_all) else stringResource(R.string.partition_extraction_select_all),
                         onClick = {
-                            if (allDisplayedSelected) {
-                                selectedPartitions = selectedPartitions - filteredPartitions.toSet()
+                            selectedPartitions = if (allDisplayedSelected) {
+                                selectedPartitions - filteredPartitions
                             } else {
-                                selectedPartitions = selectedPartitions + filteredPartitions.toSet()
+                                selectedPartitions + filteredPartitions
                             }
                         },
                         modifier = Modifier.height(56.dp)
                     )
 
-                    androidx.compose.material3.Button(
+                    Button(
                         onClick = {
                             if (isStartingExtraction) {
-                                val tag = "extraction_${selectedPartitions.map { it.name }.joinToString("_")}"
+                                val tag = buildExtractionTag(selectedPartitions)
                                 WorkManager.getInstance(context).cancelAllWorkByTag(tag)
                                 onClearStartingExtraction()
                                 onDismiss()
@@ -1061,12 +1046,12 @@ fun PartitionSelectDialog(
                         enabled = isStartingExtraction || selectedPartitions.isNotEmpty(),
                         shape = RoundedCornerShape(12.dp),
                         colors = if (isStartingExtraction) {
-                            androidx.compose.material3.ButtonDefaults.buttonColors(
+                            ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.errorContainer,
                                 contentColor = MaterialTheme.colorScheme.onErrorContainer
                             )
                         } else {
-                            androidx.compose.material3.ButtonDefaults.buttonColors(
+                            ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary
                             )
@@ -1087,47 +1072,16 @@ fun PartitionSelectDialog(
 }
 
 @Composable
-private fun DetailRow(
-    label: String,
-    value: String,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(0.4f)
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = valueColor,
-            fontWeight = FontWeight.Medium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(0.6f)
-        )
-    }
-}
-
-@Composable
 private fun ActionIconButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit
 ) {
-    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.94f else 1f,
-        animationSpec = com.abhinav.otapulse.core.ui.theme.OtaPulseMotion.SpringStiff,
+        animationSpec = OtaPulseMotion.SpringStiff,
         label = "action_icon_scale"
     )
 
@@ -1150,4 +1104,3 @@ private fun ActionIconButton(
         }
     }
 }
-

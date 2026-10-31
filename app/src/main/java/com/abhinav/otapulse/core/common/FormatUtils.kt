@@ -6,6 +6,8 @@ import java.util.concurrent.TimeUnit
 
 object FormatUtils {
 
+    private val BUILD_DATE_REGEX = Regex("_(20\\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])(?:([01]\\d|2[0-3])([0-5]\\d)([0-5]\\d)?)?")
+
     /**
      * Formats a byte size into a human-readable string (B, KB, MB, GB).
      */
@@ -76,8 +78,7 @@ object FormatUtils {
         )
         for (candidate in candidates) {
             try {
-                val regex = Regex("_(20\\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])(?:([01]\\d|2[0-3])([0-5]\\d)([0-5]\\d)?)?")
-                val match = regex.findAll(candidate).lastOrNull()
+                val match = BUILD_DATE_REGEX.findAll(candidate).lastOrNull()
                 if (match != null) {
                     val year = match.groupValues[1]
                     val month = match.groupValues[2]
@@ -90,7 +91,7 @@ object FormatUtils {
                         "$year-$month-$day"
                     }
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 // continue to next candidate
             }
         }
@@ -107,9 +108,9 @@ object FormatUtils {
         val seconds = TimeUnit.MILLISECONDS.toSeconds(etaInMilliSeconds) % 60
 
         return when {
-            hours > 0 -> String.format("%dh %02dm left", hours, minutes)
-            minutes > 0 -> String.format("%02dm %02ds left", minutes, seconds)
-            else -> String.format("%ds left", seconds)
+            hours > 0 -> String.format(java.util.Locale.getDefault(), "%dh %02dm left", hours, minutes)
+            minutes > 0 -> String.format(java.util.Locale.getDefault(), "%02dm %02ds left", minutes, seconds)
+            else -> String.format(java.util.Locale.getDefault(), "%ds left", seconds)
         }
     }
 
