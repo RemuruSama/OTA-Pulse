@@ -90,7 +90,8 @@ fun NetworkComponent.toDomain(): OtaUpdate {
         opexVersionName = this.opexVersionName,
         opexContent = this.opexContent,
         opexTitle = this.opexTitle,
-        oplusUpdateEngineVerifyDisable = this.oplusUpdateEngineVerifyDisable
+        oplusUpdateEngineVerifyDisable = this.oplusUpdateEngineVerifyDisable,
+        changelogText = this.changelogText
     )
 }
 

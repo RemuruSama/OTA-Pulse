@@ -146,6 +146,7 @@ fun OtaDetailsSheet(
     var cachedPartitionDialogData by remember { mutableStateOf<PartitionSelectDialogData?>(null) }
     var showPartitionDialog by remember { mutableStateOf(false) }
     var activeWorkId by remember { mutableStateOf<UUID?>(null) }
+    var isChangelogExpanded by remember { mutableStateOf(true) }
 
     LaunchedEffect(partitionDialogData) {
         if (partitionDialogData != null) {
@@ -558,6 +559,16 @@ fun OtaDetailsSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Native Release Notes & Changelog Card
+            OtaChangelogCard(
+                ota = ota,
+                onViewFullWebpage = onViewChangelog,
+                isExpanded = isChangelogExpanded,
+                onToggleExpand = { isChangelogExpanded = !isChangelogExpanded }
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             // Compact Actions Row: Changelog | Copy | Share
             Row(
                 modifier = Modifier
@@ -568,7 +579,13 @@ fun OtaDetailsSheet(
             ) {
                 OtaTonalButton(
                     text = stringResource(R.string.btn_changelog),
-                    onClick = { onViewChangelog(ota.panelUrl) },
+                    onClick = {
+                        if (!isChangelogExpanded) {
+                            isChangelogExpanded = true
+                        } else {
+                            onViewChangelog(ota.panelUrl)
+                        }
+                    },
                     icon = Icons.AutoMirrored.Rounded.OpenInNew,
                     modifier = Modifier
                         .weight(1f)

@@ -58,7 +58,8 @@ data class OtaUpdate(
     val opexVersionName: String? = null,
     val opexContent: String? = null,
     val opexTitle: String? = null,
-    val oplusUpdateEngineVerifyDisable: String? = null
+    val oplusUpdateEngineVerifyDisable: String? = null,
+    val changelogText: String? = null
 ) : Parcelable {
     companion object {
         fun fromString(otaUpdateString: String): OtaUpdate? {

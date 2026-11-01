@@ -75,6 +75,7 @@ class ColorOs17SupportTest {
         assertEquals("NV97", comp.nvId16)
         assertEquals("2026-09-01", comp.securityPatch)
         assertEquals("2026-09-01", comp.securityPatchVendor)
+        assertEquals("• 优化部分场景的系统稳定性", comp.changelogText)
     }
 
     @Test
@@ -102,6 +103,7 @@ class ColorOs17SupportTest {
         assertEquals(true, ota.componentAssembleType)
         assertEquals("17.0.0.102Patch03", ota.opexVersionName)
         assertEquals("• 优化部分场景的系统稳定性", ota.opexContent)
+        assertEquals("• 优化部分场景的系统稳定性", ota.changelogText)
         assertNotNull(ota.downloadUrl)
         assertTrue(ota.downloadUrl.contains("allawntech.com"))
     }

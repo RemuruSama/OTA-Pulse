@@ -256,6 +256,12 @@
     <string name="label_target_version">Target Version</string>
     <string name="label_published_time">Build Date</string>
     <string name="btn_changelog">Changelog</string>
+    <string name="label_release_notes">Release Notes</string>
+    <string name="label_official_changelog">Official Changelog</string>
+    <string name="btn_copy_changelog">Copy Changelog</string>
+    <string name="toast_changelog_copied">Changelog copied to clipboard</string>
+    <string name="loading_changelog">Loading official release notes…</string>
+    <string name="btn_open_web_view">Open Web Page</string>
 
     <!-- Manual Query Fragment -->
 

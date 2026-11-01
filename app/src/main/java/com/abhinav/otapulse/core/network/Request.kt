@@ -214,6 +214,11 @@ class Request(
             val opexContent = opexObj?.optString("content")?.takeIf { it.isNotEmpty() }
             val opexTitle = opexObj?.optString("title")?.takeIf { it.isNotEmpty() }
             val firstTitle = descriptionObj?.optString("firstTitle")?.takeIf { it.isNotEmpty() }
+            val descContent = descriptionObj?.optString("content")?.takeIf { it.isNotEmpty() }
+                ?: descriptionObj?.optJSONObject("opex")?.optString("content")?.takeIf { it.isNotEmpty() }
+                ?: dataRoot.optString("change_log").takeIf { it.isNotEmpty() }
+                ?: dataRoot.optString("changelog").takeIf { it.isNotEmpty() }
+            val changelogText = descContent ?: opexContent ?: firstTitle
             val androidApiLevel = dataRoot.optString("androidApiLevel").takeIf { it.isNotEmpty() }
             val versionCode = dataRoot.optLong("versionCode", 0L).takeIf { it > 0 }
             val upgradeTips = dataRoot.optString("upgradeTips").takeIf { it.isNotEmpty() }
@@ -274,7 +279,8 @@ class Request(
                     opexVersionName = opexVersionName,
                     opexContent = opexContent,
                     opexTitle = opexTitle,
-                    oplusUpdateEngineVerifyDisable = oplusUpdateEngineVerifyDisable
+                    oplusUpdateEngineVerifyDisable = oplusUpdateEngineVerifyDisable,
+                    changelogText = changelogText
                 )
             )
         }
