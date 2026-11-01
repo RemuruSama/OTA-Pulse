@@ -569,42 +569,6 @@ fun OtaDetailsSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Compact Actions Row: Changelog | Copy | Share
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OtaTonalButton(
-                    text = stringResource(R.string.btn_changelog),
-                    onClick = {
-                        if (!isChangelogExpanded) {
-                            isChangelogExpanded = true
-                        } else {
-                            onViewChangelog(ota.panelUrl)
-                        }
-                    },
-                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
-                ActionIconButton(
-                    icon = Icons.Rounded.ContentCopy,
-                    contentDescription = stringResource(R.string.catalog_copy_link_cd),
-                    onClick = { onCopyLink(ota.url) }
-                )
-                ActionIconButton(
-                    icon = Icons.Rounded.Share,
-                    contentDescription = stringResource(R.string.catalog_share_cd),
-                    onClick = { onShare(ota) }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
             // Single-line Expandable Partition Selector Row
             Row(
                 modifier = Modifier
@@ -770,15 +734,33 @@ fun OtaDetailsSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Download Update Button
-            OtaPrimaryButton(
-                text = stringResource(R.string.button_download),
-                onClick = { onDownload(ota) },
-                icon = Icons.Rounded.Download,
+            // Bottom Actions Row: Copy | Share | Download
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
-            )
+                    .height(52.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ActionIconButton(
+                    icon = Icons.Rounded.ContentCopy,
+                    contentDescription = stringResource(R.string.catalog_copy_link_cd),
+                    onClick = { onCopyLink(ota.url) }
+                )
+                ActionIconButton(
+                    icon = Icons.Rounded.Share,
+                    contentDescription = stringResource(R.string.catalog_share_cd),
+                    onClick = { onShare(ota) }
+                )
+                OtaPrimaryButton(
+                    text = stringResource(R.string.button_download),
+                    onClick = { onDownload(ota) },
+                    icon = Icons.Rounded.Download,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
         }
     }
 
