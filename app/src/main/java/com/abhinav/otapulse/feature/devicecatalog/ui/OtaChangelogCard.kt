@@ -39,7 +39,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +46,8 @@ import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -58,6 +59,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,14 +77,18 @@ import com.abhinav.otapulse.core.common.HapticType
 import com.abhinav.otapulse.core.common.haptic
 import com.abhinav.otapulse.core.model.OtaUpdate
 import com.abhinav.otapulse.core.ui.components.OtaCard
+import com.abhinav.otapulse.core.ui.components.WavyProgressIndicator
 import com.abhinav.otapulse.ota.changelog.OtaChangelogFetcher
 import com.abhinav.otapulse.ota.changelog.OtaChangelogParser
+import com.abhinav.otapulse.ota.changelog.OtaTranslator
 import io.noties.markwon.Markwon
+import kotlinx.coroutines.launch
 
 /**
  * Native Material 3 expandable card displaying official OTA release notes & changelog.
  * Parses remote HTML from [OtaUpdate.panelUrl] into structured Markdown via Markwon,
  * with fallbacks to [OtaUpdate.changelogText] when offline or unavailable.
+ * Supports on-device Chinese-to-English translation.
  */
 @Composable
 fun OtaChangelogCard(
@@ -94,12 +100,18 @@ fun OtaChangelogCard(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val coroutineScope = rememberCoroutineScope()
     val markwon = remember(context) { Markwon.create(context) }
 
     var isLoading by remember(ota.panelUrl) { mutableStateOf(!ota.panelUrl.isNullOrBlank()) }
     var changelogMarkdown by remember(ota.panelUrl, ota.changelogText) {
         mutableStateOf(ota.changelogText?.let { OtaChangelogParser.parse(it) } ?: "")
     }
+
+    // Translation states
+    var isTranslated by remember(ota.panelUrl, ota.changelogText) { mutableStateOf(false) }
+    var isTranslating by remember(ota.panelUrl, ota.changelogText) { mutableStateOf(false) }
+    var translatedMarkdown by remember(ota.panelUrl, ota.changelogText) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(ota.panelUrl) {
         val url = ota.panelUrl
@@ -127,6 +139,16 @@ fun OtaChangelogCard(
 
     val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
     val linkColor = MaterialTheme.colorScheme.primary.toArgb()
+
+    val currentDisplayText = if (isTranslated && !translatedMarkdown.isNullOrBlank()) {
+        translatedMarkdown!!
+    } else {
+        changelogMarkdown
+    }
+
+    val hasChinese = remember(changelogMarkdown) {
+        OtaTranslator.getDefault().hasChinese(changelogMarkdown)
+    }
 
     OtaCard(
         modifier = modifier.fillMaxWidth(),
@@ -176,7 +198,7 @@ fun OtaChangelogCard(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = stringResource(R.string.label_official_changelog),
+                            text = if (isTranslated) stringResource(R.string.btn_show_original) else stringResource(R.string.label_official_changelog),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -247,7 +269,7 @@ fun OtaChangelogCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    } else if (changelogMarkdown.isNotBlank()) {
+                    } else if (currentDisplayText.isNotBlank()) {
                         Surface(
                             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
                             shape = RoundedCornerShape(12.dp),
@@ -271,7 +293,7 @@ fun OtaChangelogCard(
                                     update = { tv ->
                                         tv.setTextColor(textColor)
                                         tv.setLinkTextColor(linkColor)
-                                        markwon.setMarkdown(tv, changelogMarkdown)
+                                        markwon.setMarkdown(tv, currentDisplayText)
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 )
@@ -280,16 +302,81 @@ fun OtaChangelogCard(
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    // Translate button near Copy Changelog
+                                    if (hasChinese || isTranslated) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isTranslated) {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                            },
+                                            modifier = Modifier.clickable(enabled = !isTranslating) {
+                                                view.haptic(HapticType.CLICK)
+                                                if (isTranslated) {
+                                                    isTranslated = false
+                                                } else if (!translatedMarkdown.isNullOrBlank()) {
+                                                    isTranslated = true
+                                                } else {
+                                                    coroutineScope.launch {
+                                                        isTranslating = true
+                                                        val res = OtaTranslator.getDefault().translateToEnglish(changelogMarkdown)
+                                                        res.onSuccess {
+                                                            translatedMarkdown = it
+                                                            isTranslated = true
+                                                        }.onFailure {
+                                                            Toast.makeText(context, R.string.toast_translation_failed, Toast.LENGTH_SHORT).show()
+                                                        }
+                                                        isTranslating = false
+                                                    }
+                                                }
+                                            }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                if (isTranslating) {
+                                                    WavyProgressIndicator(
+                                                        modifier = Modifier.size(12.dp),
+                                                        strokeWidth = 1.5.dp,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        size = 12.dp
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        imageVector = if (isTranslated) Icons.Rounded.Restore else Icons.Rounded.Translate,
+                                                        contentDescription = null,
+                                                        tint = if (isTranslated) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(12.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = when {
+                                                        isTranslating -> stringResource(R.string.btn_translating)
+                                                        isTranslated -> stringResource(R.string.btn_show_original)
+                                                        else -> stringResource(R.string.btn_translate_en)
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                                    color = if (isTranslated) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    // Copy Changelog Button
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
                                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                                         modifier = Modifier.clickable {
                                             view.haptic(HapticType.CLICK)
                                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                            clipboard.setPrimaryClip(ClipData.newPlainText("Changelog", changelogMarkdown))
+                                            clipboard.setPrimaryClip(ClipData.newPlainText("Changelog", currentDisplayText))
                                             Toast.makeText(context, R.string.toast_changelog_copied, Toast.LENGTH_SHORT).show()
                                         }
                                     ) {
@@ -328,4 +415,3 @@ fun OtaChangelogCard(
         }
     }
 }
-
