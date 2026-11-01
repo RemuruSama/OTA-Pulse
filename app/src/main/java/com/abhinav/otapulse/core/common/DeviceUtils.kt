@@ -43,6 +43,11 @@ object DeviceUtils {
         return if (marketName.isNotBlank()) marketName else Build.MODEL
     }
 
+    fun getProductName(): String {
+        val name = getSystemProperty("ro.product.name")
+        return if (name.isNotBlank()) name else getSystemProperty("ro.product.model").ifBlank { Build.MODEL }
+    }
+
     fun getDeviceModel(): String = "${Build.DEVICE} (${getSystemProperty("ro.product.vendor.name")})"
     fun getAndroidVersion(): String = Build.VERSION.RELEASE
     fun getOsVersion(): String = getSystemProperty("ro.build.display.id")

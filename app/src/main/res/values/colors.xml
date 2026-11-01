@@ -21,4 +21,17 @@
     <color name="amoled_surface_container">#0A0A0A</color>
     <color name="amoled_surface_container_high">#141414</color>
     <color name="amoled_surface_container_highest">#1C1C1C</color>
+    <!-- Widget Colors (Light - OxygenOS Clean Slate) -->
+    <color name="widget_background">#FFFFFF</color>
+    <color name="widget_surface_variant">#F0F2F6</color>
+    <color name="widget_stroke">#E5E7EB</color>
+    <color name="widget_text_primary">#111827</color>
+    <color name="widget_text_secondary">#6B7280</color>
+    <color name="widget_accent">#2563EB</color>
+    <color name="widget_on_accent">#FFFFFF</color>
+    <color name="widget_accent_container">#DBEAFE</color>
+    <color name="widget_on_accent_container">#1D4ED8</color>
+    <color name="widget_status_ok">#059669</color>
+    <color name="widget_status_ok_container">#D1FAE5</color>
+    <color name="widget_status_ok_text">#065F46</color>
 </resources>

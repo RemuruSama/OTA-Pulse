@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 Dynamic Theme / Material You Colors (Light - API 31+) -->
+    <color name="widget_background">@android:color/system_neutral1_10</color>
+    <color name="widget_surface_variant">@android:color/system_neutral2_100</color>
+    <color name="widget_stroke">@android:color/system_neutral2_200</color>
+    <color name="widget_text_primary">@android:color/system_neutral1_900</color>
+    <color name="widget_text_secondary">@android:color/system_neutral2_700</color>
+    <color name="widget_accent">@android:color/system_accent1_600</color>
+    <color name="widget_on_accent">@android:color/system_accent1_0</color>
+    <color name="widget_accent_container">@android:color/system_accent1_100</color>
+    <color name="widget_on_accent_container">@android:color/system_accent1_900</color>
+    <color name="widget_status_ok">#059669</color>
+    <color name="widget_status_ok_container">#D1FAE5</color>
+    <color name="widget_status_ok_text">#065F46</color>
+</resources>

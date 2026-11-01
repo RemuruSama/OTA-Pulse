@@ -575,6 +575,23 @@
     <string name="history_export_json">Export JSON History</string>
     <string name="history_entry_deleted">History entry deleted</string>
     <string name="action_undo">Undo</string>
+    <!-- Widget & Quick Settings Tile Strings -->
+    <string name="widget_name">OTA Pulse Status</string>
+    <string name="widget_description">Shows device OTA status and quick refresh action.</string>
+    <string name="quick_tile_label">Check OTA</string>
+    <string name="quick_tile_subtitle_tap_to_check">Tap to check</string>
+    <string name="quick_tile_subtitle_checking">Checking…</string>
+    <string name="quick_tile_subtitle_up_to_date">Up to date</string>
+    <string name="quick_tile_subtitle_update_available">Update available!</string>
+    <string name="widget_status_up_to_date">Up to Date</string>
+    <string name="widget_status_update_available">Update Available</string>
+    <string name="widget_status_checking">Checking for updates…</string>
+    <string name="widget_status_unknown">Tap to check</string>
+    <string name="widget_status_error">Check failed</string>
+    <string name="widget_last_checked_just_now">Checked just now</string>
+    <string name="widget_last_checked_format">Checked %s</string>
+    <string name="widget_check_now">Check Now</string>
+    <string name="widget_view_details">View details ›</string>
 </resources>
 
 

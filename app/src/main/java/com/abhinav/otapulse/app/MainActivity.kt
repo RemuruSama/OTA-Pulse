@@ -236,9 +236,17 @@ class MainActivity : AppCompatActivity() {
             }
             "com.abhinav.otapulse.ACTION_OPEN_OTA_DETAILS" -> {
                 val otaJson = intent.getStringExtra("ota_update_json")
-                if (!otaJson.isNullOrBlank()) {
-                    com.abhinav.otapulse.core.common.PendingOtaDetailsHolder.setPendingOta(otaJson)
+                val payload = if (!otaJson.isNullOrBlank()) {
+                    otaJson
+                } else {
+                    val status = com.abhinav.otapulse.core.preferences.OtaStatusStore.getStatus(this)
+                    if (!status.updateJson.isNullOrBlank()) {
+                        status.updateJson
+                    } else {
+                        "__RESOLVE_FROM_CACHE__"
+                    }
                 }
+                com.abhinav.otapulse.core.common.PendingOtaDetailsHolder.setPendingOta(payload)
                 navigationEvent.tryEmit(Screen.HomeUpdate.route)
                 return true
             }

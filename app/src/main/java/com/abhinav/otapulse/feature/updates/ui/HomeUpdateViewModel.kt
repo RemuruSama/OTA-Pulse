@@ -28,6 +28,8 @@ import com.abhinav.otapulse.core.common.OtaUtils.resolvedOtaVersion
 import com.abhinav.otapulse.core.common.PendingOtaDetailsHolder
 import com.abhinav.otapulse.core.model.OtaUpdate
 import com.abhinav.otapulse.core.preferences.AppSettingsPreferences
+import com.abhinav.otapulse.core.preferences.OtaCheckStatus
+import com.abhinav.otapulse.core.preferences.OtaStatusStore
 import com.abhinav.otapulse.feature.devicecatalog.ui.PartitionSelectDialogData
 import com.abhinav.otapulse.feature.devices.domain.FetchOtaDetailsUseCase
 import com.abhinav.otapulse.feature.downloads.domain.DownloadRepository
@@ -38,6 +40,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -67,7 +70,31 @@ class HomeUpdateViewModel @Inject constructor(
         viewModelScope.launch {
             PendingOtaDetailsHolder.pendingOtaJson.collect { json ->
                 if (!json.isNullOrBlank()) {
-                    val ota = OtaUpdate.fromString(json)
+                    val ota = if (json == "__RESOLVE_FROM_CACHE__") {
+                        val status = OtaStatusStore.getStatus(context)
+                        val stored = status.updateJson?.let { OtaUpdate.fromString(it) }
+                        if (stored != null) {
+                            stored
+                        } else {
+                            val history = runCatching {
+                                otaHistoryRepository.getAllHistory().firstOrNull()
+                            }.getOrNull()
+                            val match = history?.firstOrNull { entry ->
+                                entry.otaUpdate.versionName == status.updateVersion ||
+                                entry.otaUpdate.resolvedOtaVersion() == status.updateVersion
+                            }?.otaUpdate
+                            if (match != null) {
+                                runCatching {
+                                    val serialized = com.google.gson.Gson().toJson(match)
+                                    OtaStatusStore.saveStatus(context, OtaCheckStatus.UPDATE_AVAILABLE, updateJson = serialized)
+                                }
+                            }
+                            match
+                        }
+                    } else {
+                        OtaUpdate.fromString(json)
+                    }
+
                     if (ota != null) {
                         _uiState.update {
                             it.copy(
@@ -78,6 +105,9 @@ class HomeUpdateViewModel @Inject constructor(
                             )
                         }
                         PendingOtaDetailsHolder.consumePendingOta()
+                    } else if (json == "__RESOLVE_FROM_CACHE__") {
+                        PendingOtaDetailsHolder.consumePendingOta()
+                        checkForUpdate(autoOpen = true)
                     }
                 }
             }
@@ -176,7 +206,7 @@ class HomeUpdateViewModel @Inject constructor(
         _uiState.update { it.copy(userMessage = null) }
     }
 
-    fun checkForUpdate() {
+    fun checkForUpdate(autoOpen: Boolean = false) {
         val model = _uiState.value.deviceModel.trim()
         val name = _uiState.value.deviceName.trim()
         val nvIdInput = _uiState.value.nvId.trim()
@@ -196,6 +226,8 @@ class HomeUpdateViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, multiResults = null, selectedOta = null, userMessage = null) }
+            OtaStatusStore.saveChecking(context)
+            OtaStatusStore.notifyStatusChanged(context)
 
             val detectedRui = DeviceUtils.getRuiVersion(fallback = 7)
             val dummyDevice = Device(
@@ -246,6 +278,9 @@ class HomeUpdateViewModel @Inject constructor(
                 }.mapNotNull { it.await() }
             }
 
+            val effectiveDeviceName = _uiState.value.marketName.ifBlank { _uiState.value.deviceName.ifBlank { _uiState.value.deviceModel } }
+            val effectiveProductName = _uiState.value.deviceName.ifBlank { model }
+
             if (successfulResults.isEmpty()) {
                 _uiState.update {
                     it.copy(
@@ -254,6 +289,14 @@ class HomeUpdateViewModel @Inject constructor(
                         multiResults = emptyList()
                     )
                 }
+                OtaStatusStore.saveStatus(
+                    context = context,
+                    status = OtaCheckStatus.UP_TO_DATE,
+                    currentVersion = _uiState.value.displayOtaVersion.ifBlank { _uiState.value.osVersion },
+                    deviceModel = effectiveProductName,
+                    deviceName = effectiveDeviceName
+                )
+                OtaStatusStore.notifyStatusChanged(context)
                 return@launch
             }
 
@@ -262,7 +305,6 @@ class HomeUpdateViewModel @Inject constructor(
                 .map { (_, results) -> results.maxWith(compareBy { it.ota.resolvedOtaVersion() }) }
                 .sortedByDescending { it.letter }
 
-            val effectiveDeviceName = _uiState.value.deviceName.ifBlank { _uiState.value.deviceModel }
             bestResultsPerLetter.forEach { sr ->
                 otaHistoryRepository.logOtaUpdate(
                     com.abhinav.otapulse.core.model.OtaHistoryEntry(
@@ -274,10 +316,37 @@ class HomeUpdateViewModel @Inject constructor(
                 )
             }
 
+            val topOta = bestResultsPerLetter.firstOrNull()?.ota
+            val currentOtaVersion = DeviceUtils.getCurrentDeviceOtaVersion()
+            val isNewer = if (topOta != null) {
+                OtaUtils.isServerVersionNewer(
+                    serverOtaVersion = topOta.resolvedOtaVersion(),
+                    currentOtaVersion = currentOtaVersion,
+                    serverPublishedTime = topOta.publishedTime,
+                    deviceBuildTime = DeviceUtils.getDeviceBuildTime()
+                )
+            } else false
+
+            val otaJson = if (isNewer && topOta != null) {
+                runCatching { com.google.gson.Gson().toJson(topOta) }.getOrNull()
+            } else null
+
+            OtaStatusStore.saveStatus(
+                context = context,
+                status = if (isNewer) OtaCheckStatus.UPDATE_AVAILABLE else OtaCheckStatus.UP_TO_DATE,
+                currentVersion = currentOtaVersion.ifBlank { _uiState.value.displayOtaVersion },
+                updateVersion = topOta?.versionName ?: topOta?.resolvedOtaVersion(),
+                updateJson = otaJson,
+                deviceModel = effectiveProductName,
+                deviceName = effectiveDeviceName
+            )
+            OtaStatusStore.notifyStatusChanged(context)
+
             _uiState.update {
                 it.copy(
                     isLoading = false,
                     multiResults = bestResultsPerLetter.map { sr -> sr.ota },
+                    selectedOta = if (autoOpen || isNewer) topOta else it.selectedOta,
                     error = null
                 )
             }

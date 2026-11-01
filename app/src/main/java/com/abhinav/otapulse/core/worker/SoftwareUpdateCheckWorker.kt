@@ -30,6 +30,8 @@ import com.abhinav.otapulse.core.model.OtaUpdate
 import com.abhinav.otapulse.core.model.RegionVariant
 import com.abhinav.otapulse.core.notifications.DownloadNotificationHelper
 import com.abhinav.otapulse.core.preferences.AppSettingsPreferences
+import com.abhinav.otapulse.core.preferences.OtaCheckStatus
+import com.abhinav.otapulse.core.preferences.OtaStatusStore
 import com.abhinav.otapulse.feature.devices.domain.FetchOtaDetailsUseCase
 import com.abhinav.otapulse.feature.history.data.OtaHistoryRepository
 import com.abhinav.otapulse.feature.otatools.data.ArbLookupService
@@ -64,27 +66,40 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
     companion object {
         private const val TAG = "SoftwareUpdateWorker"
         const val WORK_NAME = "software_update_check"
+        const val MANUAL_WORK_NAME = "software_update_check_manual"
+        const val KEY_IS_MANUAL = "is_manual"
         private const val PREFS_NAME = "software_update_prefs"
         private const val KEY_LAST_NOTIFIED_VERSION = "last_notified_version"
     }
 
     override suspend fun doWork(): Result {
+        val isManual = inputData.getBoolean(KEY_IS_MANUAL, false)
         val appSettings = appSettingsPreferences.getAppSettings()
-        if (!appSettings.autoSoftwareUpdateCheck) {
+        if (!isManual && !appSettings.autoSoftwareUpdateCheck) {
             Log.d(TAG, "Auto software update check is disabled, skipping")
             return Result.success()
         }
+
+        // Set status to checking immediately for widgets/tiles
+        OtaStatusStore.saveChecking(applicationContext)
+        OtaStatusStore.notifyStatusChanged(applicationContext)
 
         // Get current device OTA version and build timestamp
         val currentOtaVersion = DeviceUtils.getCurrentDeviceOtaVersion()
         if (currentOtaVersion.isBlank()) {
             Log.w(TAG, "Could not determine current device OTA version, skipping check")
+            OtaStatusStore.saveStatus(
+                context = applicationContext,
+                status = OtaCheckStatus.IDLE
+            )
+            OtaStatusStore.notifyStatusChanged(applicationContext)
             return Result.success()
         }
 
         val deviceBuildTime = DeviceUtils.getDeviceBuildTime()
         val productName = DeviceUtils.getSystemProperty("ro.product.name")
         val productModel = DeviceUtils.getSystemProperty("ro.product.model")
+        val effectiveProduct = productName.ifBlank { productModel }
         val nvId = DeviceUtils.getSystemProperty("ro.build.oplus_nv_id")
         val currentLetter = DeviceUtils.getOtaVersionLetter().ifBlank { "A" }
         val brand = DeviceUtils.getDeviceBrand()
@@ -151,6 +166,14 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
 
         if (candidateUpdates.isEmpty()) {
             Log.d(TAG, "No updates returned from servers")
+            OtaStatusStore.saveStatus(
+                context = applicationContext,
+                status = OtaCheckStatus.UP_TO_DATE,
+                currentVersion = currentOtaVersion,
+                deviceModel = effectiveProduct,
+                deviceName = DeviceUtils.getDeviceName().ifBlank { apiModel }
+            )
+            OtaStatusStore.notifyStatusChanged(applicationContext)
             return Result.success()
         }
 
@@ -167,6 +190,14 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
 
         if (newerUpdates.isEmpty()) {
             Log.d(TAG, "Device is already up to date (current: $currentOtaVersion)")
+            OtaStatusStore.saveStatus(
+                context = applicationContext,
+                status = OtaCheckStatus.UP_TO_DATE,
+                currentVersion = currentOtaVersion,
+                deviceModel = effectiveProduct,
+                deviceName = DeviceUtils.getDeviceName().ifBlank { apiModel }
+            )
+            OtaStatusStore.notifyStatusChanged(applicationContext)
             return Result.success()
         }
 
@@ -188,6 +219,18 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
         } else {
             latestOta
         }
+
+        val otaJson = runCatching { com.google.gson.Gson().toJson(enrichedOta) }.getOrNull()
+        OtaStatusStore.saveStatus(
+            context = applicationContext,
+            status = OtaCheckStatus.UPDATE_AVAILABLE,
+            currentVersion = currentOtaVersion,
+            updateVersion = displayVersion,
+            updateJson = otaJson,
+            deviceModel = effectiveProduct,
+            deviceName = DeviceUtils.getDeviceName().ifBlank { apiModel }
+        )
+        OtaStatusStore.notifyStatusChanged(applicationContext)
 
         // Log to search history so the user can easily find it later
         runCatching {

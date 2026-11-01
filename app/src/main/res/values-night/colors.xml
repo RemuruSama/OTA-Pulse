@@ -46,4 +46,17 @@
     <color name="glass_panel_background">#4D000000</color>
     <color name="card_glass_background">#4D000000</color>
     <color name="card_glass_stroke">#1AFFFFFF</color>
+    <!-- Widget Colors (Night - OxygenOS Dark Slate) -->
+    <color name="widget_background">#16171F</color>
+    <color name="widget_surface_variant">#222430</color>
+    <color name="widget_stroke">#1FFFFFFF</color>
+    <color name="widget_text_primary">#FFFFFF</color>
+    <color name="widget_text_secondary">#8E92A0</color>
+    <color name="widget_accent">#3B82F6</color>
+    <color name="widget_on_accent">#FFFFFF</color>
+    <color name="widget_accent_container">#1D3B66</color>
+    <color name="widget_on_accent_container">#93C5FD</color>
+    <color name="widget_status_ok">#34D399</color>
+    <color name="widget_status_ok_container">#133827</color>
+    <color name="widget_status_ok_text">#6EE7B7</color>
 </resources>

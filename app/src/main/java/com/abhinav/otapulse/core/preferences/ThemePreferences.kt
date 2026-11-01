@@ -20,6 +20,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.appcompat.app.AppCompatDelegate
 import com.abhinav.otapulse.core.ui.theme.ThemeMode
+import com.abhinav.otapulse.feature.widget.OtaAppWidgetProvider
 import com.materialkolor.PaletteStyle
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
@@ -86,18 +87,23 @@ class ThemePreferences @Inject constructor(
         prefs.edit().putString(PREF_THEME_MODE, mode.name).apply()
         if (mode == ThemeMode.HOLOGRAPHIC) {
             setNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+        } else {
+            OtaAppWidgetProvider.updateAllWidgets(context)
         }
     }
 
     fun setNightMode(mode: Int) {
         prefs.edit().putInt(PREF_NIGHT_MODE, mode).apply()
         AppCompatDelegate.setDefaultNightMode(mode)
+        OtaAppWidgetProvider.updateAllWidgets(context)
     }
 
     fun setAmoledDark(enabled: Boolean) {
         prefs.edit().putBoolean(PREF_AMOLED_MODE, enabled).apply()
         if (enabled && getThemeSettings().nightMode == AppCompatDelegate.MODE_NIGHT_NO) {
             setNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+        } else {
+            OtaAppWidgetProvider.updateAllWidgets(context)
         }
     }
 
