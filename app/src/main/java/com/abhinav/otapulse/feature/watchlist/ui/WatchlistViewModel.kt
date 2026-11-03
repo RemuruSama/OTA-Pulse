@@ -20,10 +20,16 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import java.util.concurrent.TimeUnit
 import com.abhinav.otapulse.core.common.OtaUtils.resolvedOtaVersion
 import com.abhinav.otapulse.core.model.OtaUpdate
 import com.abhinav.otapulse.core.model.WatchlistDevice
@@ -86,6 +92,15 @@ class WatchlistViewModel @Inject constructor(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5000),
                 initialValue = appSettingsPreferences.getAppSettings().checkIntervalHours
+            )
+
+    val checkIntervalMinutes: StateFlow<Long> =
+        appSettingsPreferences.appSettingsFlow
+            .map { it.checkIntervalMinutes }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = appSettingsPreferences.getAppSettings().checkIntervalMinutes
             )
 
     val watchlist: StateFlow<List<WatchlistDevice>> =
@@ -338,6 +353,36 @@ class WatchlistViewModel @Inject constructor(
 
     fun clearStartingExtraction() {
         _uiState.update { it.copy(isStartingExtraction = false) }
+    }
+
+    fun setCheckInterval(hours: Long, minutes: Long) {
+        appSettingsPreferences.setCheckInterval(hours, minutes)
+        val displayLabel = if (minutes == 0L) "${hours}h" else if (hours == 0L) "${minutes}m" else "${hours}h ${minutes}m"
+        _uiState.update { it.copy(toastMessage = "Check interval updated to every $displayLabel") }
+        if (appSettingsPreferences.getAppSettings().autoSoftwareUpdateCheck) {
+            val totalMinutes = maxOf(15L, hours * 60L + minutes)
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+            val workRequest = PeriodicWorkRequestBuilder<SoftwareUpdateCheckWorker>(
+                totalMinutes, TimeUnit.MINUTES
+            ).setConstraints(constraints)
+                .setBackoffCriteria(
+                    BackoffPolicy.EXPONENTIAL,
+                    10000L,
+                    TimeUnit.MILLISECONDS
+                )
+                .build()
+            workManager.enqueueUniquePeriodicWork(
+                SoftwareUpdateCheckWorker.WORK_NAME,
+                ExistingPeriodicWorkPolicy.UPDATE,
+                workRequest
+            )
+        }
+    }
+
+    fun setCheckIntervalHours(hours: Long) {
+        setCheckInterval(hours, 0L)
     }
 
     fun removeDevice(id: String) = watchlistRepository.remove(id)

@@ -105,21 +105,25 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setCheckIntervalHours(hours: Long) {
-        appSettingsPreferences.setCheckIntervalHours(hours)
+    fun setCheckInterval(hours: Long, minutes: Long) {
+        appSettingsPreferences.setCheckInterval(hours, minutes)
         val workManager = WorkManager.getInstance(getApplication())
         if (appSettingsPreferences.getAppSettings().autoSoftwareUpdateCheck) {
             enqueueUpdateCheckWork(workManager, replaceExisting = true)
         }
     }
 
+    fun setCheckIntervalHours(hours: Long) {
+        setCheckInterval(hours, 0L)
+    }
+
     private fun enqueueUpdateCheckWork(workManager: WorkManager, replaceExisting: Boolean = false) {
-        val intervalHours = appSettingsPreferences.getAppSettings().checkIntervalHours
+        val totalMinutes = maxOf(15L, appSettingsPreferences.getAppSettings().checkIntervalHours * 60L + appSettingsPreferences.getAppSettings().checkIntervalMinutes)
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
         val workRequest = PeriodicWorkRequestBuilder<SoftwareUpdateCheckWorker>(
-            intervalHours, TimeUnit.HOURS
+            totalMinutes, TimeUnit.MINUTES
         ).setConstraints(constraints)
             .setBackoffCriteria(
                 BackoffPolicy.EXPONENTIAL,

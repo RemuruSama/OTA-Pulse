@@ -32,14 +32,14 @@ class OtaPulseApplication : Application(), Configuration.Provider {
         val appSettings = appSettingsPreferences.getAppSettings()
         if (!appSettings.autoSoftwareUpdateCheck) return
 
-        val intervalHours = appSettings.checkIntervalHours
+        val totalMinutes = maxOf(15L, appSettings.checkIntervalHours * 60L + appSettings.checkIntervalMinutes)
 
         val constraints = androidx.work.Constraints.Builder()
             .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
             .build()
 
         val workRequest = androidx.work.PeriodicWorkRequestBuilder<com.abhinav.otapulse.core.worker.SoftwareUpdateCheckWorker>(
-            intervalHours, java.util.concurrent.TimeUnit.HOURS
+            totalMinutes, java.util.concurrent.TimeUnit.MINUTES
         ).setConstraints(constraints)
             .setBackoffCriteria(
                 androidx.work.BackoffPolicy.EXPONENTIAL,

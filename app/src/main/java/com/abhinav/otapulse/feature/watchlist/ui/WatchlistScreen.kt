@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -118,6 +119,7 @@ import com.abhinav.otapulse.feature.browser.InAppBrowserActivity
 import com.abhinav.otapulse.feature.devicecatalog.ui.OtaDetailsSheet
 import com.abhinav.otapulse.feature.devicecatalog.ui.PartitionSelectDialog
 import com.abhinav.otapulse.feature.otatools.ui.JsonOutputActivity
+import com.abhinav.otapulse.feature.settings.ui.CheckIntervalDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,11 +131,13 @@ fun WatchlistScreen(
     val watchlist by viewModel.watchlist.collectAsState()
     val uiState by viewModel.uiState.collectAsState()
     val checkIntervalHours by viewModel.checkIntervalHours.collectAsState()
+    val checkIntervalMinutes by viewModel.checkIntervalMinutes.collectAsState()
     val context = LocalContext.current
     val view = LocalView.current
     val clipboardManager = LocalClipboardManager.current
     var showClearConfirm by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
+    var showIntervalDialog by remember { mutableStateOf(false) }
 
     // Toast handler
     LaunchedEffect(uiState.toastMessage) {
@@ -147,6 +151,7 @@ fun WatchlistScreen(
         watchlist = watchlist,
         uiState = uiState,
         checkIntervalHours = checkIntervalHours,
+        checkIntervalMinutes = checkIntervalMinutes,
         onNavigateBack = onNavigateBack,
         onScanAll = { viewModel.scanAllDevices() },
         onShowAddCustom = { viewModel.showAddCustomDialog() },
@@ -156,8 +161,21 @@ fun WatchlistScreen(
         onToggleEnabled = { id, enabled -> viewModel.setEnabled(id, enabled) },
         onRemoveDevice = { id -> viewModel.removeDevice(id) },
         onPromptClearAll = { showClearConfirm = true },
+        onOpenIntervalDialog = { showIntervalDialog = true },
         modifier = modifier
     )
+
+    // ── Check Interval Dialog (Clock-like) ──────────────────────────────────
+    if (showIntervalDialog) {
+        CheckIntervalDialog(
+            currentHours = checkIntervalHours,
+            currentMinutes = checkIntervalMinutes,
+            onDismiss = { showIntervalDialog = false },
+            onIntervalSelected = { hours, minutes ->
+                viewModel.setCheckInterval(hours, minutes)
+            }
+        )
+    }
 
     // ── Add Custom Device Dialog ────────────────────────────────────────────
     if (uiState.showAddCustomDialog) {
@@ -399,6 +417,7 @@ fun WatchlistContent(
     watchlist: List<WatchlistDevice>,
     uiState: WatchlistUiState,
     checkIntervalHours: Long,
+    checkIntervalMinutes: Long,
     onNavigateBack: () -> Unit,
     onScanAll: () -> Unit,
     onShowAddCustom: () -> Unit,
@@ -408,6 +427,7 @@ fun WatchlistContent(
     onToggleEnabled: (String, Boolean) -> Unit,
     onRemoveDevice: (String) -> Unit,
     onPromptClearAll: () -> Unit,
+    onOpenIntervalDialog: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -590,13 +610,45 @@ fun WatchlistContent(
                                     isSpinning = isScanningAll
                                 )
 
-                                // 3. Schedule Interval Badge
-                                StatusBadge(
-                                    icon = Icons.Rounded.Schedule,
-                                    text = "Every ${checkIntervalHours}h",
-                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
-                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
-                                )
+                                // 3. Schedule Interval Badge (Clickable clock interval picker)
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                                    onClick = {
+                                        view.haptic(HapticType.CLICK)
+                                        onOpenIntervalDialog()
+                                    }
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Schedule,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        val intervalText = when {
+                                            checkIntervalHours == 0L && checkIntervalMinutes > 0L -> "Every ${checkIntervalMinutes}m"
+                                            checkIntervalHours > 0L && checkIntervalMinutes == 0L -> "Every ${checkIntervalHours}h"
+                                            checkIntervalHours > 0L && checkIntervalMinutes > 0L -> "Every ${checkIntervalHours}h ${checkIntervalMinutes}m"
+                                            else -> "Every 15m"
+                                        }
+                                        Text(
+                                            text = intervalText,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                }
                             }
 
                             // 50/50 Action Buttons Grid (Compact to prevent truncation)

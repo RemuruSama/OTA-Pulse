@@ -30,6 +30,7 @@ data class AppSettings(
     val autoUpdateCheck: Boolean = true,
     val autoSoftwareUpdateCheck: Boolean = true,
     val checkIntervalHours: Long = 6L,
+    val checkIntervalMinutes: Long = 0L,
     val arbDetection: Boolean = true,
     val browserDesktopMode: Boolean = false,
     val browserShowControls: Boolean = true,
@@ -48,11 +49,13 @@ class AppSettingsPreferences @Inject constructor(
         const val PREF_AUTO_UPDATE_CHECK = "auto_update_check_enabled"
         const val PREF_AUTO_SOFTWARE_UPDATE_CHECK = "auto_software_update_check_enabled"
         const val PREF_CHECK_INTERVAL_HOURS = "check_interval_hours"
+        const val PREF_CHECK_INTERVAL_MINUTES = "check_interval_minutes"
         const val PREF_ARB_DETECTION_ENABLED = "arb_detection_enabled"
         const val PREF_BROWSER_DESKTOP_MODE = "browser_desktop_mode"
         const val PREF_BROWSER_SHOW_CONTROLS = "browser_show_controls"
         const val PREF_SHOW_JSON_OUTPUT = "show_json_output"
         const val DEFAULT_CHECK_INTERVAL_HOURS = 6L
+        const val DEFAULT_CHECK_INTERVAL_MINUTES = 0L
     }
 
     val appSettingsFlow: Flow<AppSettings> = callbackFlow {
@@ -70,6 +73,7 @@ class AppSettingsPreferences @Inject constructor(
             autoUpdateCheck = prefs.getBoolean(PREF_AUTO_UPDATE_CHECK, true),
             autoSoftwareUpdateCheck = prefs.getBoolean(PREF_AUTO_SOFTWARE_UPDATE_CHECK, true),
             checkIntervalHours = prefs.getLong(PREF_CHECK_INTERVAL_HOURS, DEFAULT_CHECK_INTERVAL_HOURS),
+            checkIntervalMinutes = prefs.getLong(PREF_CHECK_INTERVAL_MINUTES, DEFAULT_CHECK_INTERVAL_MINUTES),
             arbDetection = prefs.getBoolean(PREF_ARB_DETECTION_ENABLED, true),
             browserDesktopMode = prefs.getBoolean(PREF_BROWSER_DESKTOP_MODE, false),
             browserShowControls = prefs.getBoolean(PREF_BROWSER_SHOW_CONTROLS, true),
@@ -89,8 +93,15 @@ class AppSettingsPreferences @Inject constructor(
         prefs.edit().putBoolean(PREF_AUTO_SOFTWARE_UPDATE_CHECK, enabled).apply()
     }
 
+    fun setCheckInterval(hours: Long, minutes: Long) {
+        prefs.edit()
+            .putLong(PREF_CHECK_INTERVAL_HOURS, hours)
+            .putLong(PREF_CHECK_INTERVAL_MINUTES, minutes)
+            .apply()
+    }
+
     fun setCheckIntervalHours(hours: Long) {
-        prefs.edit().putLong(PREF_CHECK_INTERVAL_HOURS, hours).apply()
+        setCheckInterval(hours, 0L)
     }
 
     fun setArbDetection(enabled: Boolean) {

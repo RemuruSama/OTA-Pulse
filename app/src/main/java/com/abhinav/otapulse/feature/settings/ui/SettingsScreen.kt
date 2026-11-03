@@ -145,6 +145,7 @@ fun SettingsScreen(
         onSetBrowserDesktopMode = viewModel::setBrowserDesktopMode,
         onSetBrowserShowControls = viewModel::setBrowserShowControls,
         onSetCheckIntervalHours = viewModel::setCheckIntervalHours,
+        onSetCheckInterval = viewModel::setCheckInterval,
         onExportToFile = viewModel::exportToFile,
         onImportFromFile = viewModel::importFromFile,
         isIgnoringBattery = isIgnoringBattery,
@@ -174,6 +175,7 @@ fun SettingsContent(
     onSetBrowserDesktopMode: (Boolean) -> Unit = {},
     onSetBrowserShowControls: (Boolean) -> Unit = {},
     onSetCheckIntervalHours: (Long) -> Unit = {},
+    onSetCheckInterval: (Long, Long) -> Unit = { _, _ -> },
     onExportToFile: (Uri) -> Unit = {},
     onImportFromFile: (Uri) -> Unit = {},
     isIgnoringBattery: Boolean = false,
@@ -292,9 +294,10 @@ fun SettingsContent(
     if (showIntervalDialog) {
         CheckIntervalDialog(
             currentHours = appSettings.checkIntervalHours,
+            currentMinutes = appSettings.checkIntervalMinutes,
             onDismiss = { showIntervalDialog = false },
-            onIntervalSelected = { hours ->
-                onSetCheckIntervalHours(hours)
+            onIntervalSelected = { hours, minutes ->
+                onSetCheckInterval(hours, minutes)
             }
         )
     }
@@ -877,13 +880,12 @@ private fun GeneralSection(
 
             if (appSettings.autoSoftwareUpdateCheck) {
                 val hours = appSettings.checkIntervalHours
-                val intervalLabel = when (hours) {
-                    1L -> stringResource(R.string.settings_check_interval_1h)
-                    3L -> stringResource(R.string.settings_check_interval_3h)
-                    6L -> stringResource(R.string.settings_check_interval_6h)
-                    12L -> stringResource(R.string.settings_check_interval_12h)
-                    24L -> stringResource(R.string.settings_check_interval_24h)
-                    else -> "${hours}h"
+                val minutes = appSettings.checkIntervalMinutes
+                val intervalLabel = when {
+                    hours == 0L && minutes > 0L -> "Every ${minutes}m"
+                    hours > 0L && minutes == 0L -> "Every ${hours}h"
+                    hours > 0L && minutes > 0L -> "Every ${hours}h ${minutes}m"
+                    else -> "Every 15m"
                 }
                 SettingsClickableRow(
                     title = stringResource(R.string.settings_check_interval_title),
