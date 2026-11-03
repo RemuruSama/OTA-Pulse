@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.abhinav.otapulse.core.model.Device
 import com.abhinav.otapulse.core.model.OtaUpdate
 import com.abhinav.otapulse.core.model.RegionVariant
+import com.abhinav.otapulse.core.model.WatchlistDevice
+import com.abhinav.otapulse.core.watchlist.WatchlistRepository
 import com.abhinav.otapulse.feature.otatools.data.ArbLookupService
 import com.abhinav.otapulse.feature.devices.domain.FetchOtaDetailsUseCase
 import com.abhinav.otapulse.feature.devices.domain.GetDevicesUseCase
@@ -46,7 +48,8 @@ data class DevicesUiState(
     val showPartitionSelectDialog: PartitionSelectDialogData? = null,
     val isFetchingPartitions: Boolean = false,
     val isStartingExtraction: Boolean = false,
-    val isSyncingCatalog: Boolean = false
+    val isSyncingCatalog: Boolean = false,
+    val watchlist: List<WatchlistDevice> = emptyList()
 )
 
 data class PendingDownload(
@@ -69,7 +72,8 @@ class DevicesViewModel @Inject constructor(
     private val otaExtractor: com.abhinav.otapulse.ota.engine.OtaExtractor,
     private val otaHistoryRepository: com.abhinav.otapulse.feature.history.data.OtaHistoryRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
-    private val appSettingsPreferences: com.abhinav.otapulse.core.preferences.AppSettingsPreferences
+    private val appSettingsPreferences: com.abhinav.otapulse.core.preferences.AppSettingsPreferences,
+    private val watchlistRepository: WatchlistRepository
 ) : ViewModel() {
 
     private val workManager = androidx.work.WorkManager.getInstance(context)
@@ -83,6 +87,40 @@ class DevicesViewModel @Inject constructor(
     init {
         loadDevices()
         observeSyncStatus()
+        observeWatchlist()
+    }
+
+    private fun observeWatchlist() {
+        viewModelScope.launch {
+            watchlistRepository.watchlistFlow.collect { list ->
+                _uiState.update { it.copy(watchlist = list) }
+            }
+        }
+    }
+
+    fun toggleWatchlist(device: Device, variant: RegionVariant? = null) {
+        val targetVariant = variant ?: device.firmwareGroups.values.flatten().firstOrNull() ?: return
+        val region = targetVariant.displayName.ifBlank { targetVariant.region }
+        val id = WatchlistRepository.generateId(device.name, region)
+        val watchlistDevice = WatchlistDevice(
+            id = id,
+            deviceName = device.name,
+            productModel = targetVariant.productModel,
+            productName = targetVariant.productName,
+            region = region,
+            firmwareVersion = targetVariant.firmwareVersion,
+            nvId = targetVariant.nvId,
+            ruiVersion = device.ruiVersion
+        )
+        watchlistRepository.toggle(watchlistDevice)
+    }
+
+    fun isDeviceWatched(deviceName: String, region: String? = null): Boolean {
+        return watchlistRepository.isWatched(deviceName, region)
+    }
+
+    fun removeFromWatchlist(id: String) {
+        watchlistRepository.remove(id)
     }
 
     private fun observeSyncStatus() {

@@ -28,7 +28,10 @@ import com.abhinav.otapulse.core.model.Device
 import com.abhinav.otapulse.core.model.OtaHistoryEntry
 import com.abhinav.otapulse.core.model.OtaUpdate
 import com.abhinav.otapulse.core.model.RegionVariant
+import com.abhinav.otapulse.core.model.WatchlistDevice
+import com.abhinav.otapulse.core.watchlist.WatchlistRepository
 import com.abhinav.otapulse.core.notifications.DownloadNotificationHelper
+import com.abhinav.otapulse.core.preferences.AppSettings
 import com.abhinav.otapulse.core.preferences.AppSettingsPreferences
 import com.abhinav.otapulse.core.preferences.OtaCheckStatus
 import com.abhinav.otapulse.core.preferences.OtaStatusStore
@@ -60,7 +63,9 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
     private val notificationHelper: DownloadNotificationHelper,
     private val appSettingsPreferences: AppSettingsPreferences,
     private val arbLookupService: ArbLookupService,
-    private val otaHistoryRepository: OtaHistoryRepository
+    private val otaHistoryRepository: OtaHistoryRepository,
+    private val watchlistRepository: WatchlistRepository,
+    private val watchlistScanner: com.abhinav.otapulse.core.watchlist.WatchlistScanner
 ) : CoroutineWorker(appContext, workerParams) {
 
     companion object {
@@ -84,16 +89,34 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
         OtaStatusStore.saveChecking(applicationContext)
         OtaStatusStore.notifyStatusChanged(applicationContext)
 
+        // 1. Check current physical device
+        try {
+            checkThisDevice(appSettings)
+        } catch (e: Exception) {
+            Log.w(TAG, "Error checking 'This Device': ${e.message}")
+        }
+
+        // 2. Check all enabled devices on the Watchlist
+        try {
+            checkWatchlistDevices(appSettings)
+        } catch (e: Exception) {
+            Log.w(TAG, "Error checking watchlist devices: ${e.message}")
+        }
+
+        return Result.success()
+    }
+
+    private suspend fun checkThisDevice(appSettings: AppSettings) {
         // Get current device OTA version and build timestamp
         val currentOtaVersion = DeviceUtils.getCurrentDeviceOtaVersion()
         if (currentOtaVersion.isBlank()) {
-            Log.w(TAG, "Could not determine current device OTA version, skipping check")
+            Log.d(TAG, "Host device is not a recognized ColorOS/OOS build; skipping 'This Device' check")
             OtaStatusStore.saveStatus(
                 context = applicationContext,
                 status = OtaCheckStatus.IDLE
             )
             OtaStatusStore.notifyStatusChanged(applicationContext)
-            return Result.success()
+            return
         }
 
         val deviceBuildTime = DeviceUtils.getDeviceBuildTime()
@@ -110,7 +133,7 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
         val apiModel = productName.ifBlank { productModel }
         if (apiModel.isBlank()) {
             Log.w(TAG, "Could not determine device model, skipping check")
-            return Result.success()
+            return
         }
 
         val detectedRegion = DeviceUtils.getDeviceRegion()
@@ -174,7 +197,7 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
                 deviceName = DeviceUtils.getDeviceName().ifBlank { apiModel }
             )
             OtaStatusStore.notifyStatusChanged(applicationContext)
-            return Result.success()
+            return
         }
 
         // Strictly filter only updates that are genuinely newer than the device's installed build
@@ -198,7 +221,7 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
                 deviceName = DeviceUtils.getDeviceName().ifBlank { apiModel }
             )
             OtaStatusStore.notifyStatusChanged(applicationContext)
-            return Result.success()
+            return
         }
 
         // Pick the latest available build among all newer candidates
@@ -245,7 +268,25 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
         }
 
         notifyIfNew(serverOtaVersion, displayVersion, enrichedOta, region, device)
-        return Result.success()
+    }
+
+    private suspend fun checkWatchlistDevices(appSettings: AppSettings) {
+        val watchlist = runCatching { watchlistRepository.getWatchlistSync().filter { it.enabled } }
+            .getOrDefault(emptyList())
+
+        if (watchlist.isEmpty()) {
+            Log.d(TAG, "No devices in watchlist, skipping watchlist check")
+            return
+        }
+
+        Log.d(TAG, "Checking updates for ${watchlist.size} watched devices using full scan matrix")
+        for (watched in watchlist) {
+            try {
+                watchlistScanner.scanDevice(watched, postNotification = true)
+            } catch (e: Exception) {
+                Log.w(TAG, "Error checking watchlist device ${watched.deviceName} (${watched.region}): ${e.message}")
+            }
+        }
     }
 
     private fun notifyIfNew(

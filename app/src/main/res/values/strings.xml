@@ -266,6 +266,30 @@
     <string name="toast_changelog_copied">Changelog copied to clipboard</string>
     <string name="loading_changelog">Loading official release notes…</string>
     <string name="btn_open_web_view">Open Web Page</string>
+    <!-- Watchlist Feature -->
+    <string name="watchlist_title">Device Watchlist</string>
+    <string name="watchlist_desc">Monitor specific devices for updates in background checks</string>
+    <string name="watchlist_manage">Manage Watchlist</string>
+    <string name="watchlist_count_zero">No devices monitored</string>
+    <string name="watchlist_count_singular">1 device monitored</string>
+    <string name="watchlist_count_plural">%d devices monitored</string>
+    <string name="watchlist_empty_title">Watchlist is empty</string>
+    <string name="watchlist_empty_desc">Add devices from the Device Catalog to receive background notifications whenever new OTA updates drop.</string>
+    <string name="watchlist_add">Add to Watchlist</string>
+    <string name="watchlist_remove">Remove from Watchlist</string>
+    <string name="watchlist_watching">Watching</string>
+    <string name="watchlist_toast_added">Added %1$s (%2$s) to Watchlist</string>
+    <string name="watchlist_toast_removed">Removed %1$s (%2$s) from Watchlist</string>
+    <string name="watchlist_select_region_title">Watch %1$s</string>
+    <string name="watchlist_select_region_desc">Choose a regional variant to monitor for updates</string>
+    <string name="watchlist_check_now">Check Watchlist Now</string>
+    <string name="watchlist_last_checked">Last checked: %1$s</string>
+    <string name="watchlist_latest_version">Latest: %1$s</string>
+    <string name="watchlist_never_checked">Not checked yet</string>
+    <string name="watchlist_clear_all">Clear All</string>
+    <string name="watchlist_clear_confirm">Remove all devices from your background watchlist?</string>
+    <string name="watchlist_toggle_desc">Toggle watchlist notification status</string>
+
 
     <!-- Manual Query Fragment -->
 
@@ -353,6 +377,32 @@
     <string name="tools_active_downloads_desc">Monitor live OTA package downloads, speed charts, pause/resume queues, and verify MD5 checksums.</string>
     <string name="tools_update_history_title">Search History</string>
     <string name="tools_update_history_desc">Browse chronological logs of queried and downloaded firmware updates, search across models, or export JSON.</string>
+    <string name="tools_watchlist_title">Device Watchlist</string>
+    <string name="tools_watchlist_desc">Background monitor for OTA updates across specific devices and regions</string>
+    <string name="watchlist_add_custom_device">Add Custom Device</string>
+    <string name="watchlist_device_name">Device Name</string>
+    <string name="watchlist_device_name_hint">e.g. OnePlus 12</string>
+    <string name="watchlist_model_number">Model Number</string>
+    <string name="watchlist_model_hint">e.g. CPH2573</string>
+    <string name="watchlist_region">Region</string>
+    <string name="watchlist_nvid">NV ID (Optional)</string>
+    <string name="watchlist_nvid_hint">e.g. NV01</string>
+    <string name="watchlist_rui_version">OS / RUI Version</string>
+    <string name="watchlist_scan_immediately">Scan for updates immediately</string>
+    <string name="watchlist_full_scan_all">Full Scan All</string>
+    <string name="watchlist_scanning">Scanning branches &amp; servers…</string>
+    <string name="watchlist_scan_device">Scan for updates</string>
+    <string name="watchlist_view_details">View Update Details</string>
+    <string name="watchlist_custom_badge">Custom</string>
+    <string name="watchlist_add_custom_btn">Add Device</string>
+    <string name="watchlist_product_name">Product Name</string>
+    <string name="watchlist_product_name_hint">e.g. OnePlus 12, realme 12 Pro+</string>
+    <string name="watchlist_product_model">Product Model</string>
+    <string name="watchlist_product_model_hint">e.g. CPH2573, RMX3840</string>
+    <string name="watchlist_target_region_code">Target Region Code</string>
+    <string name="watchlist_target_region_hint">e.g. IN, GLO, EU, CN, NA</string>
+    <string name="watchlist_add_and_scan_btn">Add &amp; Full Scan</string>
+    <string name="watchlist_predefined_scan_note">Automatically runs predefined full scan across all branches (A-J), servers &amp; modes.</string>
     <string name="downloads_screen_title">Downloads</string>
     <string name="downloads_add_cd">Add Download</string>
     <string name="downloads_empty_title">No Downloads Active</string>

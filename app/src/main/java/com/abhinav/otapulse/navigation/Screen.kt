@@ -53,6 +53,7 @@ sealed class Screen(val route: String) {
     data object LinkResolver : Screen("link_resolver")
     data object ArbChecker : Screen("arb_checker")
     data object AddDevice : Screen("add_device")
+    data object Watchlist : Screen("watchlist")
 
     // Routes with arguments
     data object DeviceDetail : Screen("device_detail/{deviceId}") {

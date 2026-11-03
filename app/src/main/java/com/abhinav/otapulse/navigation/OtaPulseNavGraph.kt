@@ -99,7 +99,8 @@ fun OtaPulseNavGraph(
                 onNavigateToLinkResolver = { navController.navigate(Screen.LinkResolver.route) },
                 onNavigateToArbChecker = { navController.navigate(Screen.ArbChecker.route) },
                 onNavigateToDownloads = { navController.navigate(Screen.Downloads.route) },
-                onNavigateToHistory = { navController.navigate(Screen.History.route) }
+                onNavigateToHistory = { navController.navigate(Screen.History.route) },
+                onNavigateToWatchlist = { navController.navigate(Screen.Watchlist.route) }
             )
         }
 
@@ -174,6 +175,12 @@ fun OtaPulseNavGraph(
 
         composable(route = Screen.ArbChecker.route) {
             com.abhinav.otapulse.feature.otatools.ui.ArbCheckerScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = Screen.Watchlist.route) {
+            com.abhinav.otapulse.feature.watchlist.ui.WatchlistScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }

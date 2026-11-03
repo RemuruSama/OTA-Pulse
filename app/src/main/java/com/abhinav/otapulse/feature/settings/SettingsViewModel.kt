@@ -30,6 +30,7 @@ import com.abhinav.otapulse.R
 import com.abhinav.otapulse.catalog.repository.CustomDeviceManager
 import com.abhinav.otapulse.core.preferences.AppSettings
 import com.abhinav.otapulse.core.preferences.AppSettingsPreferences
+
 import com.abhinav.otapulse.core.preferences.ThemePreferences
 import com.abhinav.otapulse.core.preferences.ThemeSettings
 import com.abhinav.otapulse.core.ui.theme.ThemeMode
@@ -78,6 +79,7 @@ class SettingsViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = appSettingsPreferences.getAppSettings()
         )
+
 
     fun setThemeMode(mode: ThemeMode) = themePreferences.setThemeMode(mode)
     fun setNightMode(mode: Int) = themePreferences.setNightMode(mode)

@@ -200,8 +200,8 @@ object OtaUtils {
         if (current.isBlank()) return true
         if (server.equals(current, ignoreCase = true)) return false
 
-        val serverLetter = extractLetter(server)
-        val currentLetter = extractLetter(current)
+        val serverLetter = extractLetterChar(server)
+        val currentLetter = extractLetterChar(current)
 
         if (serverLetter != null && currentLetter != null) {
             val serverRank = LETTER_RANK_MAP[serverLetter]
@@ -238,7 +238,11 @@ object OtaUtils {
         return false
     }
 
-    private fun extractLetter(version: String): Char? {
+    fun extractLetter(version: String): String {
+        return extractLetterChar(version)?.toString() ?: ""
+    }
+
+    fun extractLetterChar(version: String): Char? {
         for (pattern in LETTER_PATTERNS) {
             val match = pattern.find(version)?.groupValues?.getOrNull(1)
             if (!match.isNullOrBlank()) {

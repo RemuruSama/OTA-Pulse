@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.FolderZip
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -67,6 +68,7 @@ fun OtaToolsScreen(
     onNavigateToArbChecker: () -> Unit,
     onNavigateToDownloads: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
+    onNavigateToWatchlist: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -182,98 +184,114 @@ fun OtaToolsScreen(
             item {
                 StaggeredItem(visible = showSections, index = 2) {
                     ToolCard(
-                    title = stringResource(R.string.tools_manual_query_title),
-                    description = stringResource(R.string.tools_manual_query_desc),
-                    icon = Icons.Rounded.Terminal,
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    onClick = {
-                        view.haptic(HapticType.TICK)
-                        onNavigateToManualQuery()
-                    }
-                )
+                        title = stringResource(R.string.tools_manual_query_title),
+                        description = stringResource(R.string.tools_manual_query_desc),
+                        icon = Icons.Rounded.Terminal,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        onClick = {
+                            view.haptic(HapticType.TICK)
+                            onNavigateToManualQuery()
+                        }
+                    )
                 }
             }
 
-            // Tool 2: Partition Extraction
+            // Tool 2: Device Watchlist (Directly below Manual Query)
             item {
                 StaggeredItem(visible = showSections, index = 3) {
                     ToolCard(
-                    title = stringResource(R.string.tools_partition_extraction_title),
-                    description = stringResource(R.string.tools_partition_extraction_desc),
-                    icon = ImageVector.vectorResource(id = R.drawable.ic_extract_stroke),
-                    accentColor = MaterialTheme.colorScheme.secondary,
-                    onClick = {
-                        view.haptic(HapticType.TICK)
-                        onNavigateToExtraction()
-                    }
-                )
+                        title = stringResource(R.string.tools_watchlist_title),
+                        description = stringResource(R.string.tools_watchlist_desc),
+                        icon = Icons.Rounded.NotificationsActive,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        onClick = {
+                            view.haptic(HapticType.TICK)
+                            onNavigateToWatchlist()
+                        }
+                    )
                 }
             }
 
-            // Tool 3: Link Resolver
+            // Tool 3: Partition Extraction
             item {
                 StaggeredItem(visible = showSections, index = 4) {
                     ToolCard(
-                    title = stringResource(R.string.tools_link_resolver_title),
-                    description = stringResource(R.string.tools_link_resolver_desc),
-                    icon = ImageVector.vectorResource(id = R.drawable.ic_open_external_stroke),
-                    accentColor = MaterialTheme.colorScheme.tertiary,
-                    onClick = {
-                        view.haptic(HapticType.TICK)
-                        onNavigateToLinkResolver()
-                    }
-                )
+                        title = stringResource(R.string.tools_partition_extraction_title),
+                        description = stringResource(R.string.tools_partition_extraction_desc),
+                        icon = ImageVector.vectorResource(id = R.drawable.ic_extract_stroke),
+                        accentColor = MaterialTheme.colorScheme.secondary,
+                        onClick = {
+                            view.haptic(HapticType.TICK)
+                            onNavigateToExtraction()
+                        }
+                    )
                 }
             }
 
-            // Tool 4: ARB Checker
+            // Tool 4: Link Resolver
             item {
                 StaggeredItem(visible = showSections, index = 5) {
                     ToolCard(
-                    title = stringResource(R.string.tools_arb_checker_title),
-                    description = stringResource(R.string.tools_arb_checker_desc),
-                    icon = Icons.Rounded.Security,
-                    accentColor = MaterialTheme.colorScheme.primary,
-                    onClick = {
-                        view.haptic(HapticType.TICK)
-                        onNavigateToArbChecker()
-                    }
-                )
+                        title = stringResource(R.string.tools_link_resolver_title),
+                        description = stringResource(R.string.tools_link_resolver_desc),
+                        icon = ImageVector.vectorResource(id = R.drawable.ic_open_external_stroke),
+                        accentColor = MaterialTheme.colorScheme.tertiary,
+                        onClick = {
+                            view.haptic(HapticType.TICK)
+                            onNavigateToLinkResolver()
+                        }
+                    )
                 }
             }
 
-            // Tool 5: Active Downloads
+            // Tool 5: ARB Checker
             item {
                 StaggeredItem(visible = showSections, index = 6) {
                     ToolCard(
-                    title = stringResource(R.string.tools_active_downloads_title),
-                    description = stringResource(R.string.tools_active_downloads_desc),
-                    icon = Icons.Rounded.Download,
-                    accentColor = MaterialTheme.colorScheme.secondary,
-                    onClick = {
-                        view.haptic(HapticType.TICK)
-                        onNavigateToDownloads()
-                    }
-                )
+                        title = stringResource(R.string.tools_arb_checker_title),
+                        description = stringResource(R.string.tools_arb_checker_desc),
+                        icon = Icons.Rounded.Security,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        onClick = {
+                            view.haptic(HapticType.TICK)
+                            onNavigateToArbChecker()
+                        }
+                    )
                 }
             }
 
-            // Tool 6: Search History
+            // Tool 6: Active Downloads
             item {
                 StaggeredItem(visible = showSections, index = 7) {
                     ToolCard(
-                    title = stringResource(R.string.tools_update_history_title),
-                    description = stringResource(R.string.tools_update_history_desc),
-                    icon = Icons.Rounded.History,
-                    accentColor = MaterialTheme.colorScheme.tertiary,
-                    onClick = {
-                        view.haptic(HapticType.TICK)
-                        onNavigateToHistory()
-                    }
-                )
+                        title = stringResource(R.string.tools_active_downloads_title),
+                        description = stringResource(R.string.tools_active_downloads_desc),
+                        icon = Icons.Rounded.Download,
+                        accentColor = MaterialTheme.colorScheme.secondary,
+                        onClick = {
+                            view.haptic(HapticType.TICK)
+                            onNavigateToDownloads()
+                        }
+                    )
                 }
             }
-            
+
+            // Tool 7: Search History
+            item {
+                StaggeredItem(visible = showSections, index = 8) {
+                    ToolCard(
+                        title = stringResource(R.string.tools_update_history_title),
+                        description = stringResource(R.string.tools_update_history_desc),
+                        icon = Icons.Rounded.History,
+                        accentColor = MaterialTheme.colorScheme.tertiary,
+                        onClick = {
+                            view.haptic(HapticType.TICK)
+                            onNavigateToHistory()
+                        }
+                    )
+                }
+            }
+
             item {
                 Spacer(modifier = Modifier.height(84.dp))
             }

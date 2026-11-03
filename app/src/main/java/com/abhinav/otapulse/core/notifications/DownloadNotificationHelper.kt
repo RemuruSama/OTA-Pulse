@@ -233,10 +233,11 @@ class DownloadNotificationHelper @Inject constructor(
         versionName: String,
         otaUpdate: com.abhinav.otapulse.core.model.OtaUpdate,
         region: String,
-        device: com.abhinav.otapulse.core.model.Device
+        device: com.abhinav.otapulse.core.model.Device,
+        notificationId: Int = SOFTWARE_UPDATE_NOTIFICATION_ID
     ) {
         val deviceDisplayName = if (device.name.isNotBlank() && device.name != "This Device") {
-            device.name
+            device.name.removePrefix("Custom|").trim()
         } else {
             com.abhinav.otapulse.core.common.DeviceUtils.getDeviceName()
         }
@@ -284,7 +285,7 @@ class DownloadNotificationHelper @Inject constructor(
 
         val pendingIntent = PendingIntent.getActivity(
             context,
-            SOFTWARE_UPDATE_NOTIFICATION_ID,
+            notificationId,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -298,8 +299,8 @@ class DownloadNotificationHelper @Inject constructor(
 
         val downloadPendingIntent = PendingIntent.getBroadcast(
             context,
-            SOFTWARE_UPDATE_NOTIFICATION_ID + 1,
-            DownloadActionReceiver.getStartDownloadIntent(context, otaUpdate, deviceDisplayName, region),
+            notificationId + 1,
+            DownloadActionReceiver.getStartDownloadIntent(context, otaUpdate, deviceDisplayName, region, notificationId),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -326,7 +327,7 @@ class DownloadNotificationHelper @Inject constructor(
             .addAction(downloadAction)
             .addAction(viewAction)
 
-        notify(SOFTWARE_UPDATE_NOTIFICATION_ID, builder)
+        notify(notificationId, builder)
     }
 
     fun showCompletedNotification(downloadInfo: DownloadInfo) {
@@ -433,9 +434,15 @@ class DownloadNotificationHelper @Inject constructor(
     private fun notify(id: Int, builder: NotificationCompat.Builder) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            android.util.Log.w("DownloadNotifHelper", "POST_NOTIFICATIONS permission not granted, skipping notification $id")
             return
         }
-        notificationManager.notify(id, builder.build())
+        try {
+            notificationManager.notify(id, builder.build())
+            android.util.Log.i("DownloadNotifHelper", "Successfully posted notification $id")
+        } catch (e: Exception) {
+            android.util.Log.e("DownloadNotifHelper", "Failed to post notification $id: ${e.message}", e)
+        }
     }
 
     private fun createOpenDownloadsPendingIntent(): PendingIntent {

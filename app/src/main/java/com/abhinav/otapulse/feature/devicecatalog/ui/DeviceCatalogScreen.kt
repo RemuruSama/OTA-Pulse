@@ -49,6 +49,8 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -144,6 +146,7 @@ fun DeviceCatalogScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     var showSearchInput by rememberSaveable { mutableStateOf(false) }
+    var watchlistPromptDevice by remember { mutableStateOf<Device?>(null) }
     val searchFocusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
     val sessionKey = remember(uiState.selectedBrand, uiState.searchQuery) {
@@ -437,7 +440,8 @@ fun DeviceCatalogScreen(
                                         .stackItemAppearance(index, sessionKey)
                                         .animateItem(placementSpec = OtaPulseMotion.StackReorderSpec),
                                     onNavigateToEditDevice = { onNavigateToAddDevice(it) },
-                                    onDeleteCustomDevice = { viewModel.deleteCustomDevice(it.name) }
+                                    onDeleteCustomDevice = { viewModel.deleteCustomDevice(it.name) },
+                                    onPromptWatchlist = { watchlistPromptDevice = it }
                                 )
                             }
                         }
@@ -548,6 +552,35 @@ fun DeviceCatalogScreen(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )
     }
+
+    watchlistPromptDevice?.let { dev ->
+        val watchedForDevice = uiState.watchlist.filter { it.deviceName.equals(dev.name, ignoreCase = true) }
+        WatchlistRegionPickerDialog(
+            device = dev,
+            watchedVariants = watchedForDevice,
+            onDismiss = { watchlistPromptDevice = null },
+            onToggleVariant = { variant ->
+                viewModel.toggleWatchlist(dev, variant)
+                val isNowWatched = !watchedForDevice.any { it.region.equals(variant.displayName, ignoreCase = true) }
+                val msg = if (isNowWatched) {
+                    context.getString(R.string.watchlist_toast_added, dev.name, variant.displayName)
+                } else {
+                    context.getString(R.string.watchlist_toast_removed, dev.name, variant.displayName)
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            },
+            onWatchAll = {
+                val variants = dev.firmwareGroups.values.flatten().distinctBy { it.displayName }
+                variants.forEach { v ->
+                    if (!watchedForDevice.any { it.region.equals(v.displayName, ignoreCase = true) }) {
+                        viewModel.toggleWatchlist(dev, v)
+                    }
+                }
+                Toast.makeText(context, context.getString(R.string.watchlist_toast_added, dev.name, "All"), Toast.LENGTH_SHORT).show()
+                watchlistPromptDevice = null
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -558,7 +591,8 @@ private fun DeviceItemCard(
     viewModel: DevicesViewModel,
     modifier: Modifier = Modifier,
     onNavigateToEditDevice: (Device) -> Unit,
-    onDeleteCustomDevice: (Device) -> Unit
+    onDeleteCustomDevice: (Device) -> Unit,
+    onPromptWatchlist: (Device) -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -652,6 +686,50 @@ private fun DeviceItemCard(
                             imageVector = if (device.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             contentDescription = stringResource(R.string.catalog_toggle_fav_cd),
                             tint = if (device.isFavorite) Color(0xFFE91E63) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    // Watchlist Notification Bell Icon
+                    val isWatched = uiState.watchlist.any {
+                        it.deviceName.equals(device.name, ignoreCase = true) &&
+                        (selectedVariant == null || it.region.equals(selectedVariant!!.displayName, ignoreCase = true)) &&
+                        it.enabled
+                    }
+                    IconButton(
+                        onClick = {
+                            view.haptic(if (isWatched) HapticType.TOGGLE_OFF else HapticType.TOGGLE_ON)
+                            if (selectedVariant != null) {
+                                viewModel.toggleWatchlist(device, selectedVariant)
+                                val msg = if (isWatched) {
+                                    context.getString(R.string.watchlist_toast_removed, device.name, selectedVariant!!.displayName)
+                                } else {
+                                    context.getString(R.string.watchlist_toast_added, device.name, selectedVariant!!.displayName)
+                                }
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            } else {
+                                val allVariants = device.firmwareGroups.values.flatten().distinctBy { it.displayName }
+                                if (allVariants.size <= 1) {
+                                    val first = allVariants.firstOrNull()
+                                    viewModel.toggleWatchlist(device, first)
+                                    val region = first?.displayName ?: "All"
+                                    val msg = if (isWatched) {
+                                        context.getString(R.string.watchlist_toast_removed, device.name, region)
+                                    } else {
+                                        context.getString(R.string.watchlist_toast_added, device.name, region)
+                                    }
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                } else {
+                                    onPromptWatchlist(device)
+                                }
+                            }
+                        },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isWatched) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
+                            contentDescription = stringResource(R.string.watchlist_toggle_desc),
+                            tint = if (isWatched) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp)
                         )
                     }

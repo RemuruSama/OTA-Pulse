@@ -299,6 +299,7 @@ fun SettingsContent(
         )
     }
 
+
     if (showDeveloperDialog) {
         DeveloperDialog(onDismiss = { showDeveloperDialog = false })
     }
@@ -830,7 +831,8 @@ private fun GeneralSection(
     onAutoSoftwareUpdateChanged: (Boolean) -> Unit,
     onIntervalClick: () -> Unit,
     onArbDetectionChanged: (Boolean) -> Unit,
-    onShowJsonOutputChanged: (Boolean) -> Unit
+    onShowJsonOutputChanged: (Boolean) -> Unit,
+    onWatchlistClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -888,6 +890,7 @@ private fun GeneralSection(
                     subtitle = intervalLabel,
                     onClick = onIntervalClick
                 )
+
 
                 SettingsClickableRow(
                     title = stringResource(R.string.settings_battery_optimization),

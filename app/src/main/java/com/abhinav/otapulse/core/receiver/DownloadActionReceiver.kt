@@ -32,6 +32,7 @@ class DownloadActionReceiver : BroadcastReceiver() {
         const val EXTRA_OTA_UPDATE = "com.abhinav.otapulse.EXTRA_OTA_UPDATE"
         const val EXTRA_DEVICE_NAME = "com.abhinav.otapulse.EXTRA_DEVICE_NAME"
         const val EXTRA_REGION_NAME = "com.abhinav.otapulse.EXTRA_REGION_NAME"
+        const val EXTRA_NOTIFICATION_ID = "com.abhinav.otapulse.EXTRA_NOTIFICATION_ID"
 
         fun getPauseIntent(context: Context, downloadId: Int): Intent {
             return Intent(context, DownloadActionReceiver::class.java).apply {
@@ -58,13 +59,15 @@ class DownloadActionReceiver : BroadcastReceiver() {
             context: Context, 
             otaUpdate: com.abhinav.otapulse.core.model.OtaUpdate, 
             deviceName: String, 
-            regionName: String
+            regionName: String,
+            notificationId: Int = 301
         ): Intent {
             return Intent(context, DownloadActionReceiver::class.java).apply {
                 action = ACTION_START_OTA_DOWNLOAD
                 putExtra(EXTRA_OTA_UPDATE, otaUpdate)
                 putExtra(EXTRA_DEVICE_NAME, deviceName)
                 putExtra(EXTRA_REGION_NAME, regionName)
+                putExtra(EXTRA_NOTIFICATION_ID, notificationId)
             }
         }
     }
@@ -85,6 +88,7 @@ class DownloadActionReceiver : BroadcastReceiver() {
             }
             val deviceName = intent.getStringExtra(EXTRA_DEVICE_NAME) ?: "Unknown Device"
             val regionName = intent.getStringExtra(EXTRA_REGION_NAME) ?: "GLO"
+            val notifId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 301)
             
             if (otaUpdate != null) {
                 downloadManager.enqueueDownload(otaUpdate, deviceName, regionName)
@@ -96,7 +100,7 @@ class DownloadActionReceiver : BroadcastReceiver() {
                 }
                 
                 // Cancel the original software update notification since we're acting on it
-                notificationHelper.cancelNotification(301) // SOFTWARE_UPDATE_NOTIFICATION_ID
+                notificationHelper.cancelNotification(notifId)
             }
             return
         }
