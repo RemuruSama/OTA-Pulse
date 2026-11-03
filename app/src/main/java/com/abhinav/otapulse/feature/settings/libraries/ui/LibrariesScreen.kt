@@ -111,18 +111,7 @@ fun LibrariesScreen(
             OtaTopAppBar(
                 title = stringResource(R.string.libraries_title),
                 scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(onClick = {
-                        view.haptic(HapticType.CLICK)
-                        onNavigateBack()
-                    }) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.libs_back_cd),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
+                onNavigateBack = onNavigateBack
             )
         }
     ) { innerPadding ->

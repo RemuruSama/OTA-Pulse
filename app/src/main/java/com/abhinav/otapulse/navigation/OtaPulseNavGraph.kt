@@ -142,11 +142,15 @@ fun OtaPulseNavGraph(
 
         // ── Secondary / Tool Destinations ──────────────────────────────────
         composable(route = Screen.Downloads.route) {
-            com.abhinav.otapulse.feature.downloads.ui.DownloadsScreen()
+            com.abhinav.otapulse.feature.downloads.ui.DownloadsScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
 
         composable(route = Screen.History.route) {
-            com.abhinav.otapulse.feature.history.ui.HistoryScreen()
+            com.abhinav.otapulse.feature.history.ui.HistoryScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
 
         composable(route = Screen.Libraries.route) {

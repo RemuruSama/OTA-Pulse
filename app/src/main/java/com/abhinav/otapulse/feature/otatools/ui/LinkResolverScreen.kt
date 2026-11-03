@@ -93,17 +93,7 @@ fun LinkResolverScreen(
             OtaTopAppBar(
                 title = stringResource(R.string.tools_link_resolver_title),
                 scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(onClick = {
-                        view.haptic(HapticType.CLICK)
-                        onNavigateBack()
-                    }) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.nav_back)
-                        )
-                    }
-                }
+                onNavigateBack = onNavigateBack
             )
         }
     ) { paddingValues ->

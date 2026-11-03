@@ -183,17 +183,7 @@ fun PartitionExtractionScreen(
             OtaTopAppBar(
                 title = stringResource(R.string.tools_partition_extraction_title),
                 scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(onClick = {
-                        view.haptic(HapticType.CLICK)
-                        onNavigateBack()
-                    }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.nav_back)
-                        )
-                    }
-                }
+                onNavigateBack = onNavigateBack
             )
         }
     ) { paddingValues ->

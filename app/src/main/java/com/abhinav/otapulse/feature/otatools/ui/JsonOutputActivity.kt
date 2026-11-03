@@ -190,15 +190,7 @@ fun JsonOutputScreen(
             OtaTopAppBar(
                 title = stringResource(R.string.json_output_title),
                 scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.nav_back),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
+                onNavigateBack = onBack
             )
         },
         bottomBar = {

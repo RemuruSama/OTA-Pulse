@@ -349,17 +349,7 @@ fun ManualQueryScreen(
             OtaTopAppBar(
                 title = stringResource(R.string.tools_manual_query_title),
                 scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(onClick = {
-                        view.haptic(HapticType.CLICK)
-                        onNavigateBack()
-                    }) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.nav_back)
-                        )
-                    }
-                },
+                onNavigateBack = onNavigateBack,
                 actions = {
                     IconButton(onClick = {
                         view.haptic(HapticType.CLICK)

@@ -144,18 +144,7 @@ fun AppUpdateScreen(
             OtaTopAppBar(
                 title = stringResource(R.string.app_update_title),
                 scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(onClick = {
-                        view.haptic(HapticType.CLICK)
-                        onNavigateBack()
-                    }) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.app_update_back_cd),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
+                onNavigateBack = onNavigateBack
             )
         }
     ) { innerPadding ->

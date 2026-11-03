@@ -29,7 +29,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -38,10 +42,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import com.abhinav.otapulse.R
+import com.abhinav.otapulse.core.common.HapticType
+import com.abhinav.otapulse.core.common.haptic
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 import com.abhinav.otapulse.core.ui.theme.holographicEdgeBrush
 
@@ -49,6 +59,7 @@ import com.abhinav.otapulse.core.ui.theme.holographicEdgeBrush
  * Scrollable Top App Bar for OTA Pulse.
  *
  * Uses a tight, perfectly padded custom container with statusBarsPadding to remove excessive default TopAppBar vertical spacing.
+ * Features consistent 20.sp ExtraBold typography and seamless back button navigation matching Device Watchlist across all screens.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,12 +68,14 @@ fun OtaTopAppBar(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
-    navigationIcon: @Composable () -> Unit = {},
+    onNavigateBack: (() -> Unit)? = null,
+    navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     titleContent: (@Composable () -> Unit)? = null,
     bottomContent: @Composable () -> Unit = {}
 ) {
     val isHolo = OtaPulseTheme.holographicConfig.isEnabled
+    val view = LocalView.current
 
     // Forced transparency to remove any "layer" or "dim" effect while scrolling.
     // This ensures a perfectly seamless look where the top bar matches the screen background.
@@ -103,7 +116,20 @@ fun OtaTopAppBar(
                 .defaultMinSize(minHeight = 48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            navigationIcon()
+            // Navigation Icon: custom if provided, or auto-rendered back button if onNavigateBack is given
+            if (navigationIcon != null) {
+                navigationIcon()
+            } else if (onNavigateBack != null) {
+                IconButton(onClick = {
+                    view.haptic(HapticType.CLICK)
+                    onNavigateBack()
+                }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.nav_back)
+                    )
+                }
+            }
 
             if (titleContent != null) {
                 Box(
@@ -116,12 +142,12 @@ fun OtaTopAppBar(
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 4.dp),
+                        .padding(start = if (navigationIcon != null || onNavigateBack != null) 4.dp else 0.dp),
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp),
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
@@ -152,9 +178,6 @@ fun OtaTopAppBar(
                     .height(1.dp)
                     .background(holographicEdgeBrush())
             )
-        } else {
-            // Completely removed the divider for non-holo to ensure a seamless look
         }
     }
 }
-

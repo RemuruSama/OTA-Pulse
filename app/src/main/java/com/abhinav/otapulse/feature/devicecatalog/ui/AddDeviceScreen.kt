@@ -130,7 +130,8 @@ fun AddDeviceScreen(
         topBar = {
             OtaTopAppBar(
                 title = if (uiState.isEditMode) "Edit Custom Device" else "Add Custom Device",
-                scrollBehavior = scrollBehavior
+                scrollBehavior = scrollBehavior,
+                onNavigateBack = onNavigateBack
             )
         },
         bottomBar = {

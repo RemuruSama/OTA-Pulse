@@ -137,6 +137,7 @@ import com.google.gson.reflect.TypeToken
 @Composable
 fun HistoryScreen(
     modifier: Modifier = Modifier,
+    onNavigateBack: (() -> Unit)? = null,
     historyViewModel: OtaHistoryViewModel = hiltViewModel(),
     devicesViewModel: DevicesViewModel = hiltViewModel()
 ) {
@@ -252,6 +253,7 @@ fun HistoryScreen(
             OtaTopAppBar(
                 title = stringResource(R.string.history_screen_title),
                 scrollBehavior = scrollBehavior,
+                onNavigateBack = onNavigateBack,
                 actions = {
                     if (historyList.isNotEmpty()) {
                         Surface(

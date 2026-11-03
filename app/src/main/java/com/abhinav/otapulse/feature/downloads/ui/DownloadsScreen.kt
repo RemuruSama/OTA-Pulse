@@ -146,12 +146,14 @@ private enum class DragValue { Settled, Swiped }
 @Composable
 fun DownloadsScreen(
     modifier: Modifier = Modifier,
+    onNavigateBack: (() -> Unit)? = null,
     viewModel: DownloadsViewModel = hiltViewModel()
 ) {
     val downloads by viewModel.allDownloads.collectAsState()
     DownloadsContent(
         downloads = downloads,
         modifier = modifier,
+        onNavigateBack = onNavigateBack,
         onStartDownloadWithUrl = viewModel::startDownloadWithUrl,
         onDeleteDownload = viewModel::deleteDownload,
         onPauseDownload = viewModel::pauseDownload,
@@ -166,6 +168,7 @@ fun DownloadsScreen(
 fun DownloadsContent(
     downloads: List<DownloadInfo>,
     modifier: Modifier = Modifier,
+    onNavigateBack: (() -> Unit)? = null,
     onStartDownloadWithUrl: (String) -> Unit = {},
     onDeleteDownload: (DownloadInfo) -> Unit = {},
     onPauseDownload: (DownloadInfo) -> Unit = {},
@@ -198,7 +201,8 @@ fun DownloadsContent(
         topBar = {
             OtaTopAppBar(
                 title = stringResource(R.string.downloads_screen_title),
-                scrollBehavior = scrollBehavior
+                scrollBehavior = scrollBehavior,
+                onNavigateBack = onNavigateBack
             )
         },
         floatingActionButton = {
