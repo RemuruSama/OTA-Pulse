@@ -58,6 +58,7 @@ import com.abhinav.otapulse.core.ui.components.StaggeredItem
 import com.abhinav.otapulse.core.ui.components.OtaCard
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
+import com.abhinav.otapulse.navigation.LocalNavBarHeight
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -293,7 +294,7 @@ fun OtaToolsScreen(
             }
 
             item {
-                Spacer(modifier = Modifier.height(84.dp))
+                Spacer(modifier = Modifier.height(LocalNavBarHeight.current))
             }
         }
     }

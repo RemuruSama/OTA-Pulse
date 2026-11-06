@@ -16,8 +16,7 @@
 
 package com.abhinav.otapulse.app
 
-import com.abhinav.otapulse.R
-
+import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -50,14 +49,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -65,32 +74,27 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.abhinav.otapulse.core.download.DownloadStatus
-import com.abhinav.otapulse.feature.downloads.domain.DownloadRepository
-import com.abhinav.otapulse.core.preferences.AppSettingsPreferences
-import com.abhinav.otapulse.core.preferences.ThemePreferences
-import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
-import com.abhinav.otapulse.core.ui.theme.ThemeMode
-import com.abhinav.otapulse.core.ui.theme.HoloPrimary
-import com.abhinav.otapulse.core.ui.theme.HoloSecondary
+import com.abhinav.otapulse.R
 import com.abhinav.otapulse.core.common.HapticType
 import com.abhinav.otapulse.core.common.haptic
+import com.abhinav.otapulse.core.download.DownloadStatus
+import com.abhinav.otapulse.core.preferences.AppSettingsPreferences
+import com.abhinav.otapulse.core.preferences.ThemePreferences
+import com.abhinav.otapulse.core.ui.theme.HoloPrimary
+import com.abhinav.otapulse.core.ui.theme.HoloSecondary
+import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
+import com.abhinav.otapulse.core.ui.theme.ThemeMode
+import com.abhinav.otapulse.feature.about.ui.WhatsNewHelper
+import com.abhinav.otapulse.feature.about.ui.WhatsNewSheet
+import com.abhinav.otapulse.feature.downloads.domain.DownloadRepository
+import com.abhinav.otapulse.feature.settings.AppUpdateRepository
+import com.abhinav.otapulse.feature.settings.ui.SupportDeveloperDialog
+import com.abhinav.otapulse.navigation.LocalNavBarFabOffset
+import com.abhinav.otapulse.navigation.LocalNavBarHeight
 import com.abhinav.otapulse.navigation.OtaPulseNavGraph
 import com.abhinav.otapulse.navigation.Screen
 import com.abhinav.otapulse.navigation.otaPulseBottomNavItems
 import kotlinx.coroutines.flow.Flow
-
-import android.content.Context
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import com.abhinav.otapulse.feature.about.ui.WhatsNewHelper
-import com.abhinav.otapulse.feature.about.ui.WhatsNewSheet
-import com.abhinav.otapulse.feature.settings.AppUpdateRepository
-import com.abhinav.otapulse.feature.settings.ui.SupportDeveloperDialog
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 
 @Composable
 fun OtaPulseApp(
@@ -112,7 +116,6 @@ fun OtaPulseApp(
     val currentDestination = navBackStackEntry?.destination
     val currentRoute = currentDestination?.route
     val context = LocalContext.current
-    val view = LocalView.current
 
     var whatsNewData by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showSupportDeveloperDialog by remember { mutableStateOf(false) }
@@ -162,6 +165,23 @@ fun OtaPulseApp(
     }
     val showBottomBar = currentRoute in topLevelRoutes || currentRoute == null
 
+    // The global downloads FAB is shown on Home and OtaTools destinations only.
+    // About, Settings, and DeviceCatalog each have their own controls or no FAB.
+    val showFab = showBottomBar &&
+        currentDestination?.route != Screen.About.route &&
+        currentDestination?.route != Screen.Settings.route &&
+        currentDestination?.route != Screen.DeviceCatalog.route
+
+    // Measure the actual rendered height of the bottom bar (pill + system nav inset)
+    // so every screen can reference a single, accurate value.
+    var bottomBarHeightPx by remember { mutableStateOf(0) }
+    val density = LocalDensity.current
+    val navBarHeight: Dp = remember(bottomBarHeightPx, density) {
+        with(density) { bottomBarHeightPx.toDp() }
+    }
+    // FABs that need to clear the bar get a bit of extra breathing room
+    val fabOffset: Dp = remember(navBarHeight) { navBarHeight + 8.dp }
+
     OtaPulseTheme(
         themeMode = themeSettings.themeMode,
         darkTheme = when (themeSettings.nightMode) {
@@ -175,6 +195,10 @@ fun OtaPulseApp(
         paletteStyle = themeSettings.paletteStyle
     ) {
       com.abhinav.otapulse.core.ui.theme.MotionProvider {
+        CompositionLocalProvider(
+            LocalNavBarHeight provides navBarHeight,
+            LocalNavBarFabOffset provides fabOffset
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -186,22 +210,18 @@ fun OtaPulseApp(
                 contentColor = MaterialTheme.colorScheme.onBackground,
                 contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
                 floatingActionButton = {
-                    val showFab = showBottomBar &&
-                        currentDestination?.route != Screen.About.route &&
-                        currentDestination?.route != Screen.Settings.route &&
-                        currentDestination?.route != Screen.DeviceCatalog.route
                     AnimatedVisibility(
                         visible = showFab,
                         enter = scaleIn() + fadeIn(),
                         exit = scaleOut() + fadeOut()
                     ) {
-                        val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                         FloatingActionButton(
                             onClick = { navController.navigate(Screen.Downloads.route) },
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             shape = CircleShape,
-                            modifier = Modifier.padding(bottom = navBarsBottom + 88.dp)
+                            // Offset upward by the full measured bar height so the FAB clears the pill
+                            modifier = Modifier.padding(bottom = fabOffset)
                         ) {
                             BadgedBox(
                                 badge = {
@@ -225,12 +245,19 @@ fun OtaPulseApp(
             }
 
             // Overlay the floating bottom navigation bar directly on top of the page content
-            // so the background and cards flow all the way to the bottom of the screen behind the pill
+            // so the background and cards flow all the way to the bottom of the screen behind the pill.
+            // onGloballyPositioned captures the rendered height so LocalNavBarHeight stays accurate.
             AnimatedVisibility(
                 visible = showBottomBar,
                 enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
                 exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-                modifier = Modifier.align(Alignment.BottomCenter)
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .onGloballyPositioned { coords ->
+                        if (coords.size.height != bottomBarHeightPx) {
+                            bottomBarHeightPx = coords.size.height
+                        }
+                    }
             ) {
                 OtaPulseBottomBar(
                     navController = navController,
@@ -259,6 +286,7 @@ fun OtaPulseApp(
                 )
             }
         }
+        }
       }
     }
 }
@@ -270,7 +298,6 @@ private fun OtaPulseBottomBar(
     isHolographic: Boolean,
     items: List<com.abhinav.otapulse.navigation.BottomNavItem>
 ) {
-    val context = LocalContext.current
     val view = LocalView.current
     val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 

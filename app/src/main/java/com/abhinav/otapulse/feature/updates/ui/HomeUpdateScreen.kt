@@ -128,6 +128,7 @@ import com.abhinav.otapulse.feature.browser.InAppBrowserActivity
 import com.abhinav.otapulse.core.common.OtaJsonOutputHelper
 import com.abhinav.otapulse.feature.devicecatalog.ui.OtaDetailsSheet
 import com.abhinav.otapulse.feature.otatools.ui.JsonOutputActivity
+import com.abhinav.otapulse.navigation.LocalNavBarHeight
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -954,7 +955,7 @@ fun HomeUpdateContent(
             onClearStartingExtraction = { onClearStartingExtraction() }
         )
 
-        Spacer(modifier = Modifier.height(84.dp))
+        Spacer(modifier = Modifier.height(LocalNavBarHeight.current))
     }
 }
 

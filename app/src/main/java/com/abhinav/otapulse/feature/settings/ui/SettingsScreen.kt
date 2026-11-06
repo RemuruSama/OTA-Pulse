@@ -93,6 +93,7 @@ import com.abhinav.otapulse.core.common.LocaleHelper
 import com.abhinav.otapulse.core.common.HapticType
 import com.abhinav.otapulse.core.common.haptic
 import com.abhinav.otapulse.core.ui.components.StaggeredItem
+import com.abhinav.otapulse.navigation.LocalNavBarHeight
 import androidx.compose.runtime.LaunchedEffect
 import com.abhinav.otapulse.core.preferences.AppSettings
 import com.abhinav.otapulse.core.preferences.ThemeSettings
@@ -278,7 +279,7 @@ fun SettingsContent(
                 )
             }
 
-            Spacer(modifier = Modifier.height(84.dp))
+            Spacer(modifier = Modifier.height(LocalNavBarHeight.current.coerceAtLeast(16.dp)))
         }
     }
 

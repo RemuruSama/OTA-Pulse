@@ -118,6 +118,8 @@ import com.abhinav.otapulse.core.ui.components.ErrorState
 import com.abhinav.otapulse.core.ui.components.FloatingSearchBar
 import com.abhinav.otapulse.core.ui.components.LoadingState
 import com.abhinav.otapulse.core.ui.components.SkeletonGrid
+import com.abhinav.otapulse.navigation.LocalNavBarFabOffset
+import com.abhinav.otapulse.navigation.LocalNavBarHeight
 import com.abhinav.otapulse.core.ui.components.OtaCard
 import com.abhinav.otapulse.core.ui.components.OtaOutlinedButton
 import com.abhinav.otapulse.core.ui.components.stackItemAppearance
@@ -333,11 +335,11 @@ fun DeviceCatalogScreen(
             )
         },
         floatingActionButton = {
-            val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val fabBottomPadding = LocalNavBarFabOffset.current
             Column(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(bottom = navBarsBottom + 88.dp)
+                modifier = Modifier.padding(bottom = fabBottomPadding)
             ) {
                 FloatingActionButton(
                     onClick = {
@@ -417,14 +419,14 @@ fun DeviceCatalogScreen(
                         )
                     }
                     else -> {
-                        val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                        val bottomBarHeight = LocalNavBarHeight.current
                         LazyColumn(
                             state = listState,
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,
                                 top = 8.dp,
-                                bottom = 96.dp + navBarsBottom // Padding for Extended FAB & Bottom Bar
+                                bottom = bottomBarHeight + 16.dp // Padding for Extended FAB & Bottom Bar
                             ),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {

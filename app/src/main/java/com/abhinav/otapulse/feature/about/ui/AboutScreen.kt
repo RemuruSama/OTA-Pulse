@@ -123,6 +123,7 @@ import com.abhinav.otapulse.core.ui.components.OtaCard
 import com.abhinav.otapulse.core.ui.components.StaggeredItem
 import com.abhinav.otapulse.core.ui.components.OtaPrimaryButton
 import com.abhinav.otapulse.core.ui.components.OtaTonalButton
+import com.abhinav.otapulse.navigation.LocalNavBarHeight
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 
@@ -441,7 +442,7 @@ After the upgrade is complete, click Restart. Update successful!
                 )
             }
 
-            Spacer(modifier = Modifier.height(80.dp))
+            Spacer(modifier = Modifier.height(LocalNavBarHeight.current.coerceAtLeast(16.dp)))
         }
     }
 }
