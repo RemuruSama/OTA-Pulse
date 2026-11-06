@@ -54,8 +54,25 @@ class RangeHttpClient(
                     }
                 }
 
-                if (code != 206 && code != 200) {
-                    error("Expected 206/200, got $code. Msg: ${conn.responseMessage}")
+                if (code == 200) {
+                    val requestedLength = end - start + 1
+                    if (start == 0L && requestedLength in 1L..(32L * 1024 * 1024)) {
+                        val targetBytes = ByteArray(requestedLength.toInt())
+                        var readTotal = 0
+                        val stream = conn.inputStream
+                        while (readTotal < targetBytes.size) {
+                            val r = stream.read(targetBytes, readTotal, targetBytes.size - readTotal)
+                            if (r == -1) break
+                            readTotal += r
+                        }
+                        return if (readTotal == targetBytes.size) targetBytes else targetBytes.copyOf(readTotal)
+                    } else {
+                        error("Server returned 200 OK for Range $start-$end. Byte-range requests are not supported by the server.")
+                    }
+                }
+
+                if (code != 206) {
+                    error("Expected HTTP 206 Partial Content, got $code. Msg: ${conn.responseMessage}")
                 }
                 
                 return conn.inputStream.readBytes()
@@ -80,9 +97,9 @@ class RangeHttpClient(
         conn.setRequestProperty("Range", "bytes=$start-$end")
         conn.connect()
         val code = conn.responseCode
-        if (code != 206 && code != 200) {
+        if (code != 206) {
             conn.disconnect()
-            error("Expected HTTP 206/200 for Range $start-$end, got $code.")
+            error("Expected HTTP 206 for Range $start-$end, got $code.")
         }
         // Wrapping input stream to ensure connection is disconnected when stream is closed
         return object : java.io.FilterInputStream(conn.inputStream) {

@@ -67,16 +67,15 @@ class PayloadExtractor(
 
             // 1. Handle non-blob or source-only operations
             if (op.type == InstallOperation.Type.ZERO) {
+                val firstExtentStart = op.dstExtentsList.firstOrNull()?.startBlock?.times(blockSize)
+                if (firstExtentStart != null && firstExtentStart > writtenBytes) {
+                    val gap = firstExtentStart - writtenBytes
+                    writeZeros(output, gap, blockSize)
+                    writtenBytes += gap
+                }
                 val zeroBytes = op.dstExtentsList.sumOf { it.numBlocks } * blockSize
                 if (zeroBytes > 0) {
-                    val buffer = ByteArray(blockSize.toInt())
-                    var remaining = zeroBytes
-                    while (remaining > 0) {
-                        currentCoroutineContext().ensureActive()
-                        val toWrite = minOf(remaining, blockSize).toInt()
-                        output.write(buffer, 0, toWrite)
-                        remaining -= toWrite
-                    }
+                    writeZeros(output, zeroBytes, blockSize)
                     writtenBytes += zeroBytes
                 }
                 onProgress(writtenBytes, totalBytes, i)
@@ -86,6 +85,12 @@ class PayloadExtractor(
 
             if (op.type == InstallOperation.Type.SOURCE_COPY) {
                 val reader = sourceReader ?: error("SOURCE_COPY requires a source partition reader.")
+                val firstExtentStart = op.dstExtentsList.firstOrNull()?.startBlock?.times(blockSize)
+                if (firstExtentStart != null && firstExtentStart > writtenBytes) {
+                    val gap = firstExtentStart - writtenBytes
+                    writeZeros(output, gap, blockSize)
+                    writtenBytes += gap
+                }
                 op.srcExtentsList.forEach { extent ->
                     val data = reader.readBlocks(extent.startBlock, extent.numBlocks, blockSize)
                     output.write(data)
@@ -100,6 +105,12 @@ class PayloadExtractor(
                 // MOVE is typically used within the same partition, but for simple extraction we treat it as COPY if source is provided
                 // Historically MOVE used src_extents in the same partition.
                 val reader = sourceReader ?: error("MOVE requires a source partition reader.")
+                val firstExtentStart = op.dstExtentsList.firstOrNull()?.startBlock?.times(blockSize)
+                if (firstExtentStart != null && firstExtentStart > writtenBytes) {
+                    val gap = firstExtentStart - writtenBytes
+                    writeZeros(output, gap, blockSize)
+                    writtenBytes += gap
+                }
                 op.srcExtentsList.forEach { extent ->
                     val data = reader.readBlocks(extent.startBlock, extent.numBlocks, blockSize)
                     output.write(data)
@@ -158,6 +169,14 @@ class PayloadExtractor(
                 currentCoroutineContext().ensureActive()
                 val opData = bundleData.copyOfRange(offsetInBundle, offsetInBundle + bOp.dataLength.toInt())
                 val raw = processOperation(opData, bOp, partitionName)
+
+                val firstExtentStart = bOp.dstExtentsList.firstOrNull()?.startBlock?.times(blockSize)
+                if (firstExtentStart != null && firstExtentStart > writtenBytes) {
+                    val gap = firstExtentStart - writtenBytes
+                    writeZeros(output, gap, blockSize)
+                    writtenBytes += gap
+                }
+
                 output.write(raw)
                 writtenBytes += raw.size
                 
@@ -226,6 +245,17 @@ class PayloadExtractor(
                     "Operation type '${op.type}' in partition '$partitionName' is not supported. " +
                     "This usually means the OTA uses an advanced delta format (like PUFFDIFF or ZUCCHINI)."
                 )
+        }
+    }
+
+    private fun writeZeros(output: OutputStream, bytes: Long, blockSize: Long) {
+        if (bytes <= 0) return
+        val buffer = ByteArray(minOf(bytes, maxOf(blockSize, 65536L)).toInt())
+        var remaining = bytes
+        while (remaining > 0) {
+            val toWrite = minOf(remaining, buffer.size.toLong()).toInt()
+            output.write(buffer, 0, toWrite)
+            remaining -= toWrite
         }
     }
 }

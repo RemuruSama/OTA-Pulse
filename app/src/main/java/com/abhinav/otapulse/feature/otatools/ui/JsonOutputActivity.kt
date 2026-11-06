@@ -165,6 +165,7 @@ class JsonOutputActivity : AppCompatActivity() {
         fun createIntent(context: Context, otaUpdate: OtaUpdate, regionName: String? = null): Intent {
             JsonOutputDataHolder.set(otaUpdate)
             return Intent(context, JsonOutputActivity::class.java)
+                .putExtra(EXTRA_OTA_UPDATE, otaUpdate)
                 .putExtra(EXTRA_REGION_NAME, regionName)
         }
     }

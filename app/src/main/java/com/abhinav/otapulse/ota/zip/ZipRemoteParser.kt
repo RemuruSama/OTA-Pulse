@@ -175,38 +175,41 @@ class ZipRemoteParser(
 
     // ── ZIP64 extra field ─────────────────────────────────────────────────────
 
-    private data class Zip64Extra(
+    internal data class Zip64Extra(
         val uncompressedSize: Long,
         val compressedSize: Long,
         val localHeaderOffset: Long
     )
 
-    private fun parseZip64Extra(
+    internal fun parseZip64Extra(
         extra: ByteArray,
         hasUncompressed: Boolean,
         hasCompressed: Boolean,
         hasLocalOffset: Boolean
     ): Zip64Extra? {
         var i = 0
+        val buf = ByteBuffer.wrap(extra).order(ByteOrder.LITTLE_ENDIAN)
         while (i + 4 <= extra.size) {
-            val buf = ByteBuffer.wrap(extra, i, extra.size - i).order(ByteOrder.LITTLE_ENDIAN)
-            val headerId = buf.getShort(0).toInt() and 0xFFFF
-            val dataSize = buf.getShort(2).toInt() and 0xFFFF
-            if (headerId == 0x0001 && i + 4 + dataSize <= extra.size) {
-                var fieldOffset = 4
+            val headerId = buf.getShort(i).toInt() and 0xFFFF
+            val dataSize = buf.getShort(i + 2).toInt() and 0xFFFF
+            if (dataSize < 0 || i + 4 + dataSize > extra.size) {
+                break
+            }
+            if (headerId == 0x0001) {
+                var fieldOffset = i + 4
                 var uncompressedSize = -1L
                 var compressedSize = -1L
                 var localHeaderOffset = -1L
 
-                if (hasUncompressed && fieldOffset + 8 <= 4 + dataSize) {
+                if (hasUncompressed && fieldOffset + 8 <= i + 4 + dataSize) {
                     uncompressedSize = buf.getLong(fieldOffset)
                     fieldOffset += 8
                 }
-                if (hasCompressed && fieldOffset + 8 <= 4 + dataSize) {
+                if (hasCompressed && fieldOffset + 8 <= i + 4 + dataSize) {
                     compressedSize = buf.getLong(fieldOffset)
                     fieldOffset += 8
                 }
-                if (hasLocalOffset && fieldOffset + 8 <= 4 + dataSize) {
+                if (hasLocalOffset && fieldOffset + 8 <= i + 4 + dataSize) {
                     localHeaderOffset = buf.getLong(fieldOffset)
                     fieldOffset += 8
                 }
