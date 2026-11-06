@@ -33,6 +33,8 @@ import com.abhinav.otapulse.feature.otatools.data.ArbLookupService
 import com.google.gson.Gson
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -52,6 +54,8 @@ class WatchlistScanner @Inject constructor(
     private val notificationHelper: DownloadNotificationHelper,
     private val gson: Gson
 ) {
+    private val scanSemaphore = Semaphore(6)
+
     companion object {
         private const val TAG = "WatchlistScanner"
         val FULL_SCAN_LETTERS = listOf("A", "C", "F", "H", "J")
@@ -122,32 +126,34 @@ class WatchlistScanner @Inject constructor(
                     combinedServers.flatMap { server ->
                         FULL_SCAN_MODES.map { mode ->
                             async {
-                                val regionVariant = RegionVariant(
-                                    displayName = region,
-                                    productModel = model,
-                                    productName = effectiveProductName,
-                                    firmwareVersion = otaVersionString,
-                                    region = server,
-                                    nvId = resolvedNvId.ifEmpty { null },
-                                    language = watched.language.ifBlank { "en-EN" }
-                                )
-                                runCatching {
-                                    fetchOtaDetailsUseCase(
-                                        device = dummyDevice,
-                                        variant = regionVariant,
-                                        reqMode = mode,
-                                        gray = watched.gray,
-                                        shouldLogHistory = false
-                                    ).getOrThrow().let { rawOta ->
-                                        val enriched = if (appSettings.arbDetection) {
-                                            val arbInfo = arbLookupService.lookupByUrl(rawOta.downloadUrl)
-                                            if (arbInfo != null) rawOta.copy(arbStatus = arbInfo.toDisplayString()) else rawOta
-                                        } else {
-                                            rawOta.copy(arbStatus = "N/A")
+                                scanSemaphore.withPermit {
+                                    val regionVariant = RegionVariant(
+                                        displayName = region,
+                                        productModel = model,
+                                        productName = effectiveProductName,
+                                        firmwareVersion = otaVersionString,
+                                        region = server,
+                                        nvId = resolvedNvId.ifEmpty { null },
+                                        language = watched.language.ifBlank { "en-EN" }
+                                    )
+                                    runCatching {
+                                        fetchOtaDetailsUseCase(
+                                            device = dummyDevice,
+                                            variant = regionVariant,
+                                            reqMode = mode,
+                                            gray = watched.gray,
+                                            shouldLogHistory = false
+                                        ).getOrThrow().let { rawOta ->
+                                            val enriched = if (appSettings.arbDetection) {
+                                                val arbInfo = arbLookupService.lookupByUrl(rawOta.downloadUrl)
+                                                if (arbInfo != null) rawOta.copy(arbStatus = arbInfo.toDisplayString()) else rawOta
+                                            } else {
+                                                rawOta.copy(arbStatus = "N/A")
+                                            }
+                                            MatrixCandidate(server, letter, mode, enriched)
                                         }
-                                        MatrixCandidate(server, letter, mode, enriched)
-                                    }
-                                }.getOrNull()
+                                    }.getOrNull()
+                                }
                             }
                         }
                     }

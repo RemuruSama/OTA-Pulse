@@ -42,6 +42,8 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /**
  * Periodic background worker that checks if a new software update is available for this device.
@@ -156,6 +158,7 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
             isCustom = true
         )
 
+        val querySemaphore = Semaphore(6)
         // Query across prioritized generation letters and regional servers concurrently
         val candidateUpdates: List<OtaUpdate> = coroutineScope {
             prioritizedLetters.flatMap { letter ->
@@ -164,23 +167,25 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
 
                 searchOrder.map { server ->
                     async {
-                        val regionVariant = RegionVariant(
-                            displayName = region,
-                            productModel = productModel,
-                            productName = apiModel,
-                            firmwareVersion = otaVersionString,
-                            region = server,
-                            nvId = nvId.takeIf { it.isNotBlank() },
-                            language = "en-EN"
-                        )
-                        try {
-                            val result = fetchOtaDetailsUseCase(device, regionVariant, reqMode, 0, shouldLogHistory = false)
-                            result.getOrNull()?.also { ota ->
-                                Log.d(TAG, "[$server / branch $letter] Found: ${ota.resolvedOtaVersion()}")
+                        querySemaphore.withPermit {
+                            val regionVariant = RegionVariant(
+                                displayName = region,
+                                productModel = productModel,
+                                productName = apiModel,
+                                firmwareVersion = otaVersionString,
+                                region = server,
+                                nvId = nvId.takeIf { it.isNotBlank() },
+                                language = "en-EN"
+                            )
+                            try {
+                                val result = fetchOtaDetailsUseCase(device, regionVariant, reqMode, 0, shouldLogHistory = false)
+                                result.getOrNull()?.also { ota ->
+                                    Log.d(TAG, "[$server / branch $letter] Found: ${ota.resolvedOtaVersion()}")
+                                }
+                            } catch (e: Exception) {
+                                Log.w(TAG, "[$server / branch $letter] Failed: ${e.message}")
+                                null
                             }
-                        } catch (e: Exception) {
-                            Log.w(TAG, "[$server / branch $letter] Failed: ${e.message}")
-                            null
                         }
                     }
                 }

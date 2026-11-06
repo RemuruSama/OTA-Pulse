@@ -36,7 +36,7 @@ import com.abhinav.otapulse.core.model.WatchlistDevice
 import com.abhinav.otapulse.core.preferences.AppSettingsPreferences
 import com.abhinav.otapulse.core.watchlist.WatchlistRepository
 import com.abhinav.otapulse.core.watchlist.WatchlistScanner
-import com.abhinav.otapulse.core.worker.SoftwareUpdateCheckWorker
+import com.abhinav.otapulse.core.worker.SoftwareUpdateScheduler
 import com.abhinav.otapulse.feature.downloads.domain.DownloadRepository
 import com.abhinav.otapulse.feature.devicecatalog.ui.PartitionSelectDialogData
 import com.abhinav.otapulse.ota.engine.OtaExtractor
@@ -360,23 +360,10 @@ class WatchlistViewModel @Inject constructor(
         val displayLabel = if (minutes == 0L) "${hours}h" else if (hours == 0L) "${minutes}m" else "${hours}h ${minutes}m"
         _uiState.update { it.copy(toastMessage = "Check interval updated to every $displayLabel") }
         if (appSettingsPreferences.getAppSettings().autoSoftwareUpdateCheck) {
-            val totalMinutes = maxOf(15L, hours * 60L + minutes)
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
-            val workRequest = PeriodicWorkRequestBuilder<SoftwareUpdateCheckWorker>(
-                totalMinutes, TimeUnit.MINUTES
-            ).setConstraints(constraints)
-                .setBackoffCriteria(
-                    BackoffPolicy.EXPONENTIAL,
-                    10000L,
-                    TimeUnit.MILLISECONDS
-                )
-                .build()
-            workManager.enqueueUniquePeriodicWork(
-                SoftwareUpdateCheckWorker.WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
-                workRequest
+            SoftwareUpdateScheduler.enqueuePeriodicCheck(
+                getApplication(),
+                appSettings = appSettingsPreferences.getAppSettings(),
+                replaceExisting = true
             )
         }
     }

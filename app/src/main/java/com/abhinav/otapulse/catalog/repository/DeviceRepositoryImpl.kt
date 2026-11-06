@@ -182,10 +182,15 @@ class DeviceRepositoryImpl @Inject constructor(
             }
 
             if (allDevices.isNotEmpty()) {
-                val combinedJson = gson.toJson(allDevices)
+                val merged = synchronized(lock) {
+                    val map = inMemoryFixedDevices.associateBy { it.name }.toMutableMap()
+                    allDevices.forEach { map[it.name] = it }
+                    map.values.toList()
+                }
+                val combinedJson = gson.toJson(merged)
                 devicesFile.writeText(combinedJson)
                 synchronized(lock) {
-                    inMemoryFixedDevices = allDevices
+                    inMemoryFixedDevices = merged
                 }
                 updateDevicesCache()
             }

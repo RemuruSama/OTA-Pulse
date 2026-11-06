@@ -35,7 +35,7 @@ import com.abhinav.otapulse.core.preferences.ThemePreferences
 import com.abhinav.otapulse.core.preferences.ThemeSettings
 import com.abhinav.otapulse.core.ui.theme.ThemeMode
 import com.materialkolor.PaletteStyle
-import com.abhinav.otapulse.core.worker.SoftwareUpdateCheckWorker
+import com.abhinav.otapulse.core.worker.SoftwareUpdateScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,45 +97,26 @@ class SettingsViewModel @Inject constructor(
 
     fun setAutoSoftwareUpdateCheck(enabled: Boolean) {
         appSettingsPreferences.setAutoSoftwareUpdateCheck(enabled)
-        val workManager = WorkManager.getInstance(getApplication())
-        if (enabled) {
-            enqueueUpdateCheckWork(workManager)
-        } else {
-            workManager.cancelUniqueWork(SoftwareUpdateCheckWorker.WORK_NAME)
-        }
+        SoftwareUpdateScheduler.enqueuePeriodicCheck(
+            getApplication(),
+            appSettings = appSettingsPreferences.getAppSettings(),
+            replaceExisting = true
+        )
     }
 
     fun setCheckInterval(hours: Long, minutes: Long) {
         appSettingsPreferences.setCheckInterval(hours, minutes)
-        val workManager = WorkManager.getInstance(getApplication())
         if (appSettingsPreferences.getAppSettings().autoSoftwareUpdateCheck) {
-            enqueueUpdateCheckWork(workManager, replaceExisting = true)
+            SoftwareUpdateScheduler.enqueuePeriodicCheck(
+                getApplication(),
+                appSettings = appSettingsPreferences.getAppSettings(),
+                replaceExisting = true
+            )
         }
     }
 
     fun setCheckIntervalHours(hours: Long) {
         setCheckInterval(hours, 0L)
-    }
-
-    private fun enqueueUpdateCheckWork(workManager: WorkManager, replaceExisting: Boolean = false) {
-        val totalMinutes = maxOf(15L, appSettingsPreferences.getAppSettings().checkIntervalHours * 60L + appSettingsPreferences.getAppSettings().checkIntervalMinutes)
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-        val workRequest = PeriodicWorkRequestBuilder<SoftwareUpdateCheckWorker>(
-            totalMinutes, TimeUnit.MINUTES
-        ).setConstraints(constraints)
-            .setBackoffCriteria(
-                BackoffPolicy.EXPONENTIAL,
-                10000L,
-                TimeUnit.MILLISECONDS
-            )
-            .build()
-        workManager.enqueueUniquePeriodicWork(
-            SoftwareUpdateCheckWorker.WORK_NAME,
-            if (replaceExisting) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP,
-            workRequest
-        )
     }
 
     fun getCustomDevicesAsJson(): String {
