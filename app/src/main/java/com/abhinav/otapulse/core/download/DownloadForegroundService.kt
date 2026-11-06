@@ -41,11 +41,7 @@ class DownloadForegroundService : Service() {
         fun start(context: Context) {
             val intent = Intent(context, DownloadForegroundService::class.java)
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(intent)
-                } else {
-                    context.startService(intent)
-                }
+                context.startForegroundService(intent)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to start foreground service", e)
             }
@@ -67,12 +63,13 @@ class DownloadForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        promoteToForeground()
         if (!engine.hasActiveDownloads()) {
             Log.d(TAG, "No active downloads; stopping foreground service")
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
-        promoteToForeground()
         return START_NOT_STICKY
     }
 

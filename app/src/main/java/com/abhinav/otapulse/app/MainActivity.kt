@@ -107,14 +107,9 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (android.os.Environment.isExternalStorageManager()) {
                 Toast.makeText(this, getString(R.string.storage_permission_granted), Toast.LENGTH_SHORT).show()
-                scheduleNextSetupStep { checkNotificationPermission() }
-            } else {
-                Toast.makeText(this, getString(R.string.storage_permission_required), Toast.LENGTH_LONG).show()
-                scheduleNextSetupStep { checkStoragePermission() }
             }
-        } else {
-            scheduleNextSetupStep { checkNotificationPermission() }
         }
+        scheduleNextSetupStep { checkNotificationPermission() }
     }
 
     private val requestStoragePermissionLauncher = registerForActivityResult(
@@ -288,7 +283,7 @@ class MainActivity : AppCompatActivity() {
                 currentSetupDialog = MaterialAlertDialogBuilder(this)
                     .setTitle(getString(R.string.permission_needed))
                     .setMessage(getString(R.string.broad_file_access_prompt))
-                    .setCancelable(false)
+                    .setCancelable(true)
                     .setPositiveButton(getString(R.string.settings)) { _, _ ->
                         try {
                             val intent = Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
@@ -300,15 +295,14 @@ class MainActivity : AppCompatActivity() {
                             manageStoragePermissionLauncher.launch(intent)
                         }
                     }
-                    .setNegativeButton(R.string.exit_action) { _, _ ->
-                        finish()
+                    .setNegativeButton(R.string.later_action) { dialog, _ ->
+                        dialog.dismiss()
+                        scheduleNextSetupStep { checkNotificationPermission() }
+                    }
+                    .setOnCancelListener {
+                        scheduleNextSetupStep { checkNotificationPermission() }
                     }
                     .show().applyBackgroundBlur()
-                return
-            }
-        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                requestStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                 return
             }
         }
