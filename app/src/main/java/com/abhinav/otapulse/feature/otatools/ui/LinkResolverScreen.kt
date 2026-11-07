@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,7 @@ import com.abhinav.otapulse.core.ui.components.OtaOutlinedButton
 import com.abhinav.otapulse.core.ui.components.OtaPrimaryButton
 import com.abhinav.otapulse.core.ui.components.OtaTextField
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
+import com.abhinav.otapulse.core.ui.components.StaggeredItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,6 +83,9 @@ fun LinkResolverScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val context = LocalContext.current
     val view = LocalView.current
+    var showSections by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { showSections = true }
 
     var inputUrl by remember { mutableStateOf("") }
 
@@ -106,64 +111,66 @@ fun LinkResolverScreen(
         ) {
             // Header Card
             item {
-                OtaCard(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
-                                        Color.Transparent
+                StaggeredItem(visible = showSections, index = 0) {
+                    OtaCard(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+                                            Color.Transparent
+                                        )
                                     )
                                 )
-                            )
-                            .padding(20.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(20.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = ImageVector.vectorResource(id = R.drawable.ic_open_external_stroke),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(16.dp))
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                    shape = RoundedCornerShape(6.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = "URL_RESOLVER.sh",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = MaterialTheme.colorScheme.onTertiary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    Icon(
+                                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_open_external_stroke),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier.size(26.dp)
                                     )
                                 }
-                                Text(
-                                    text = stringResource(R.string.tools_link_resolver_desc),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+
+                                Spacer(modifier = Modifier.width(16.dp))
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "URL_RESOLVER.sh",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = MaterialTheme.colorScheme.onTertiary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.tools_link_resolver_desc),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -172,91 +179,93 @@ fun LinkResolverScreen(
 
             // Input Card
             item {
-                OtaCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Link,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.tertiary
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.link_resolver_input_label),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
+                StaggeredItem(visible = showSections, index = 1) {
+                    OtaCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Link,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.tertiary
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.link_resolver_input_label),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
 
-                        OtaTextField(
-                            value = inputUrl,
-                            onValueChange = { inputUrl = it },
-                            label = { Text(stringResource(R.string.link_resolver_input_placeholder)) },
-                            placeholder = { Text("https://gaota.oppo.com/downloadCheck/...") },
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            trailingIcon = {
-                                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-                                    Box(modifier = Modifier.padding(end = 12.dp)) {
-                                        if (inputUrl.isNotEmpty()) {
-                                            IconButton(
-                                                onClick = {
-                                                    view.haptic(HapticType.CLICK)
-                                                    inputUrl = ""
-                                                },
-                                                modifier = Modifier.size(32.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Close,
-                                                    contentDescription = stringResource(R.string.clear_url),
-                                                    modifier = Modifier.size(20.dp),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        } else {
-                                            IconButton(
-                                                onClick = {
-                                                    view.haptic(HapticType.CLICK)
-                                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                    val clipData = clipboard.primaryClip
-                                                    if (clipData != null && clipData.itemCount > 0) {
-                                                        inputUrl = clipData.getItemAt(0).text.toString()
-                                                        Toast.makeText(context, context.getString(R.string.toast_link_pasted), Toast.LENGTH_SHORT).show()
-                                                    } else {
-                                                        Toast.makeText(context, context.getString(R.string.toast_clipboard_empty), Toast.LENGTH_SHORT).show()
-                                                    }
-                                                },
-                                                modifier = Modifier.size(32.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = ImageVector.vectorResource(id = R.drawable.ic_paste_stroke),
-                                                    contentDescription = stringResource(R.string.paste_url),
-                                                    modifier = Modifier.size(20.dp),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
+                            OtaTextField(
+                                value = inputUrl,
+                                onValueChange = { inputUrl = it },
+                                label = { Text(stringResource(R.string.link_resolver_input_placeholder)) },
+                                placeholder = { Text("https://gaota.oppo.com/downloadCheck/...") },
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                trailingIcon = {
+                                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                                        Box(modifier = Modifier.padding(end = 12.dp)) {
+                                            if (inputUrl.isNotEmpty()) {
+                                                IconButton(
+                                                    onClick = {
+                                                        view.haptic(HapticType.CLICK)
+                                                        inputUrl = ""
+                                                    },
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Close,
+                                                        contentDescription = stringResource(R.string.clear_url),
+                                                        modifier = Modifier.size(20.dp),
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            } else {
+                                                IconButton(
+                                                    onClick = {
+                                                        view.haptic(HapticType.CLICK)
+                                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                        val clipData = clipboard.primaryClip
+                                                        if (clipData != null && clipData.itemCount > 0) {
+                                                            inputUrl = clipData.getItemAt(0).text.toString()
+                                                            Toast.makeText(context, context.getString(R.string.toast_link_pasted), Toast.LENGTH_SHORT).show()
+                                                        } else {
+                                                            Toast.makeText(context, context.getString(R.string.toast_clipboard_empty), Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    },
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_paste_stroke),
+                                                        contentDescription = stringResource(R.string.paste_url),
+                                                        modifier = Modifier.size(20.dp),
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
-                        )
+                            )
 
-                        OtaPrimaryButton(
-                            text = stringResource(R.string.link_resolver_action_btn),
-                            onClick = {
-                                view.haptic(HapticType.CLICK)
-                                val trimmed = inputUrl.trim()
-                                if (trimmed.isBlank()) {
-                                    Toast.makeText(context, context.getString(R.string.toast_paste_ota_url_first), Toast.LENGTH_SHORT).show()
-                                    return@OtaPrimaryButton
-                                }
-                                viewModel.resolveLink(trimmed)
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                            OtaPrimaryButton(
+                                text = stringResource(R.string.link_resolver_action_btn),
+                                onClick = {
+                                    view.haptic(HapticType.CLICK)
+                                    val trimmed = inputUrl.trim()
+                                    if (trimmed.isBlank()) {
+                                        Toast.makeText(context, context.getString(R.string.toast_paste_ota_url_first), Toast.LENGTH_SHORT).show()
+                                        return@OtaPrimaryButton
+                                    }
+                                    viewModel.resolveLink(trimmed)
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }

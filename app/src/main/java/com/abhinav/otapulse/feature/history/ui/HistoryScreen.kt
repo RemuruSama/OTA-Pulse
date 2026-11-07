@@ -125,6 +125,7 @@ import com.abhinav.otapulse.R
 import com.abhinav.otapulse.core.common.OtaCardData
 import com.abhinav.otapulse.core.common.OtaShareHelper
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
+import com.abhinav.otapulse.core.ui.components.StaggeredItem
 import com.abhinav.otapulse.feature.browser.InAppBrowserActivity
 import com.abhinav.otapulse.feature.devicecatalog.ui.OtaDetailsSheet
 import com.abhinav.otapulse.feature.devices.ui.DevicesViewModel
@@ -149,6 +150,9 @@ fun HistoryScreen(
     val userMessage by historyViewModel.userMessage.collectAsState()
     val devicesUiState by devicesViewModel.uiState.collectAsState()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+
+    var showSections by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { showSections = true }
 
     var searchQuery by remember { mutableStateOf("") }
     var showClearDialog by remember { mutableStateOf(false) }
@@ -352,26 +356,30 @@ fun HistoryScreen(
                 .padding(padding)
         ) {
             if (historyList.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Rounded.History,
-                    title = stringResource(R.string.history_empty_title),
-                    message = stringResource(R.string.history_empty_msg),
-                    actionLabel = stringResource(R.string.history_import_json),
-                    onAction = {
-                        view.haptic(HapticType.CLICK)
-                        importLauncher.launch(arrayOf("application/json"))
-                    },
-                    modifier = Modifier.align(Alignment.Center)
-                )
+                StaggeredItem(visible = showSections, index = 0) {
+                    EmptyState(
+                        icon = Icons.Rounded.History,
+                        title = stringResource(R.string.history_empty_title),
+                        message = stringResource(R.string.history_empty_msg),
+                        actionLabel = stringResource(R.string.history_import_json),
+                        onAction = {
+                            view.haptic(HapticType.CLICK)
+                            importLauncher.launch(arrayOf("application/json"))
+                        },
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
             } else if (filteredList.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Rounded.Search,
-                    title = stringResource(R.string.history_no_matches_title),
-                    message = stringResource(R.string.history_no_matches_msg, searchQuery),
-                    actionLabel = stringResource(R.string.history_reset_search),
-                    onAction = { searchQuery = "" },
-                    modifier = Modifier.align(Alignment.Center)
-                )
+                StaggeredItem(visible = showSections, index = 0) {
+                    EmptyState(
+                        icon = Icons.Rounded.Search,
+                        title = stringResource(R.string.history_no_matches_title),
+                        message = stringResource(R.string.history_no_matches_msg, searchQuery),
+                        actionLabel = stringResource(R.string.history_reset_search),
+                        onAction = { searchQuery = "" },
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),

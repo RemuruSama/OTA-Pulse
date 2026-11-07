@@ -83,6 +83,7 @@ import com.abhinav.otapulse.core.ui.components.OtaOutlinedButton
 import com.abhinav.otapulse.core.ui.components.OtaPrimaryButton
 import com.abhinav.otapulse.core.ui.components.OtaTextField
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
+import com.abhinav.otapulse.core.ui.components.StaggeredItem
 import com.abhinav.otapulse.feature.devicecatalog.ui.PartitionSelectDialog
 import com.abhinav.otapulse.feature.devicecatalog.ui.PartitionSelectDialogData
 
@@ -97,6 +98,9 @@ fun PartitionExtractionScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val context = LocalContext.current
     val view = LocalView.current
+    var showSections by remember { mutableStateOf(false) }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) { showSections = true }
 
     androidx.compose.runtime.LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { msg ->
@@ -196,64 +200,66 @@ fun PartitionExtractionScreen(
         ) {
             // Header Card
             item {
-                OtaCard(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
-                                        Color.Transparent
+                StaggeredItem(visible = showSections, index = 0) {
+                    OtaCard(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                                            Color.Transparent
+                                        )
                                     )
                                 )
-                            )
-                            .padding(20.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(20.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = ImageVector.vectorResource(id = R.drawable.ic_extract_stroke),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(16.dp))
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    shape = RoundedCornerShape(6.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = "PAYLOAD_DUMPER.sh",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = FontFamily.Monospace,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSecondary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    Icon(
+                                        imageVector = ImageVector.vectorResource(id = R.drawable.ic_extract_stroke),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.size(26.dp)
                                     )
                                 }
-                                Text(
-                                    text = stringResource(R.string.tools_partition_extraction_desc),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+
+                                Spacer(modifier = Modifier.width(16.dp))
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "PAYLOAD_DUMPER.sh",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = FontFamily.Monospace,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSecondary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = stringResource(R.string.tools_partition_extraction_desc),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -262,7 +268,8 @@ fun PartitionExtractionScreen(
 
             if (activeWorkId != null || uiState.isStartingExtraction) {
                 item {
-                    OtaCard(modifier = Modifier.fillMaxWidth()) {
+                    StaggeredItem(visible = showSections, index = 1) {
+                        OtaCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -468,10 +475,12 @@ fun PartitionExtractionScreen(
                     }
                 }
             }
+        }
 
             // Section 1: URL Input
             item {
-                OtaCard(modifier = Modifier.fillMaxWidth()) {
+                StaggeredItem(visible = showSections, index = if (activeWorkId != null || uiState.isStartingExtraction) 2 else 1) {
+                    OtaCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -576,10 +585,12 @@ fun PartitionExtractionScreen(
                     }
                 }
             }
+        }
 
             // Section 2: Local ZIP File
             item {
-                OtaCard(modifier = Modifier.fillMaxWidth()) {
+                StaggeredItem(visible = showSections, index = if (activeWorkId != null || uiState.isStartingExtraction) 3 else 2) {
+                    OtaCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -728,6 +739,7 @@ fun PartitionExtractionScreen(
             }
         }
     }
+}
 }
 
 private fun guessVersionNameFromUrl(url: String): String {

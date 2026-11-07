@@ -97,6 +97,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -135,6 +136,7 @@ import com.abhinav.otapulse.core.ui.components.OtaPrimaryButton
 import com.abhinav.otapulse.core.ui.components.OtaTextField
 import com.abhinav.otapulse.core.ui.components.OtaTonalButton
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
+import com.abhinav.otapulse.core.ui.components.StaggeredItem
 import androidx.compose.ui.tooling.preview.Preview
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 import com.abhinav.otapulse.core.ui.theme.ThemeMode
@@ -179,6 +181,9 @@ fun DownloadsContent(
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+
+    var showSections by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { showSections = true }
 
     var showAddDialog by remember { mutableStateOf(false) }
 
@@ -227,17 +232,19 @@ fun DownloadsContent(
                 .padding(padding)
         ) {
             if (downloads.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Rounded.Download,
-                    title = stringResource(R.string.downloads_empty_title),
-                    message = stringResource(R.string.downloads_empty_msg),
-                    actionLabel = stringResource(R.string.downloads_add_direct_link),
-                    onAction = {
-                        view.haptic(HapticType.CLICK)
-                        showAddDialog = true
-                    },
-                    modifier = Modifier.align(Alignment.Center)
-                )
+                StaggeredItem(visible = showSections, index = 0) {
+                    EmptyState(
+                        icon = Icons.Rounded.Download,
+                        title = stringResource(R.string.downloads_empty_title),
+                        message = stringResource(R.string.downloads_empty_msg),
+                        actionLabel = stringResource(R.string.downloads_add_direct_link),
+                        onAction = {
+                            view.haptic(HapticType.CLICK)
+                            showAddDialog = true
+                        },
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),

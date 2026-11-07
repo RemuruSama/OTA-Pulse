@@ -67,6 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +111,7 @@ import com.abhinav.otapulse.core.ui.components.OtaSwitch
 import com.abhinav.otapulse.core.ui.components.OtaTextField
 import com.abhinav.otapulse.core.ui.components.OtaTonalButton
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
+import com.abhinav.otapulse.core.ui.components.StaggeredItem
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 import com.abhinav.otapulse.feature.browser.InAppBrowserActivity
 import com.abhinav.otapulse.feature.devicecatalog.ui.OtaDetailsSheet
@@ -127,6 +129,9 @@ fun ManualQueryScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val context = LocalContext.current
     val view = LocalView.current
+    var showSections by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { showSections = true }
 
     // Form inputs
     var productModel by remember { mutableStateOf("") }
@@ -374,52 +379,54 @@ fun ManualQueryScreen(
         ) {
             // 1. Header Card
             item {
-                OtaCard(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                                        Color.Transparent
+                StaggeredItem(visible = showSections, index = 0) {
+                    OtaCard(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                                            Color.Transparent
+                                        )
                                     )
                                 )
-                            )
-                            .padding(20.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(20.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Terminal,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                            }
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Terminal,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(26.dp)
+                                    )
+                                }
 
-                            Spacer(modifier = Modifier.width(16.dp))
+                                Spacer(modifier = Modifier.width(16.dp))
 
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "OTA Query Matrix",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = stringResource(R.string.tools_manual_query_desc),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "OTA Query Matrix",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.tools_manual_query_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -428,165 +435,169 @@ fun ManualQueryScreen(
 
             // 2. Hardware Identification Card
             item {
-                OtaCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                StaggeredItem(visible = showSections, index = 1) {
+                    OtaCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp)
                     ) {
-                        SectionHeader(
-                            title = stringResource(R.string.manual_hw_id_title),
-                            icon = Icons.Rounded.Smartphone
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            SectionHeader(
+                                title = stringResource(R.string.manual_hw_id_title),
+                                icon = Icons.Rounded.Smartphone
+                            )
 
-                        OtaTextField(
-                            value = productModel,
-                            onValueChange = { productModel = it },
-                            label = { Text(stringResource(R.string.product_model_label)) },
-                            placeholder = { Text(stringResource(R.string.manual_model_placeholder)) },
-                            showPaste = true,
-                            showClear = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
-                        )
+                            OtaTextField(
+                                value = productModel,
+                                onValueChange = { productModel = it },
+                                label = { Text(stringResource(R.string.product_model_label)) },
+                                placeholder = { Text(stringResource(R.string.manual_model_placeholder)) },
+                                showPaste = true,
+                                showClear = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
+                            )
 
-                        OtaTextField(
-                            value = productName,
-                            onValueChange = { productName = it },
-                            label = { Text(stringResource(R.string.product_name_label)) },
-                            placeholder = { Text(stringResource(R.string.manual_region_placeholder)) },
-                            showPaste = true,
-                            showClear = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
-                        )
+                            OtaTextField(
+                                value = productName,
+                                onValueChange = { productName = it },
+                                label = { Text(stringResource(R.string.product_name_label)) },
+                                placeholder = { Text(stringResource(R.string.manual_region_placeholder)) },
+                                showPaste = true,
+                                showClear = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                                ),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done)
+                            )
+                        }
                     }
                 }
             }
 
             // 3. Firmware Matrix Card (Compact Choice Pills)
             item {
-                OtaCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                StaggeredItem(visible = showSections, index = 2) {
+                    OtaCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp)
                     ) {
-                        SectionHeader(
-                            title = stringResource(R.string.manual_target_region_title),
-                            icon = Icons.Rounded.Public
-                        )
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            regionOptions.forEach { opt ->
-                                ChoicePill(
-                                    text = opt,
-                                    selected = region == opt,
-                                    onClick = {
-                                        view.haptic(HapticType.CLICK)
-                                        region = opt
-                                        val found = RegionData.regions.find { it.displayName == opt }
-                                        if (found != null && serverOptions.contains(found.serverCode)) {
-                                            server = found.serverCode
+                            SectionHeader(
+                                title = stringResource(R.string.manual_target_region_title),
+                                icon = Icons.Rounded.Public
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                regionOptions.forEach { opt ->
+                                    ChoicePill(
+                                        text = opt,
+                                        selected = region == opt,
+                                        onClick = {
+                                            view.haptic(HapticType.CLICK)
+                                            region = opt
+                                            val found = RegionData.regions.find { it.displayName == opt }
+                                            if (found != null && serverOptions.contains(found.serverCode)) {
+                                                server = found.serverCode
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
-                        }
 
-                        SectionHeader(
-                            title = stringResource(R.string.manual_branch_prefix_title),
-                            icon = Icons.Rounded.Info
-                        )
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            letterOptions.forEach { opt ->
-                                ChoicePill(
-                                    text = opt,
-                                    selected = versionLetter == opt,
-                                    onClick = {
-                                        view.haptic(HapticType.CLICK)
-                                        versionLetter = opt
-                                    }
-                                )
+                            SectionHeader(
+                                title = stringResource(R.string.manual_branch_prefix_title),
+                                icon = Icons.Rounded.Info
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                letterOptions.forEach { opt ->
+                                    ChoicePill(
+                                        text = opt,
+                                        selected = versionLetter == opt,
+                                        onClick = {
+                                            view.haptic(HapticType.CLICK)
+                                            versionLetter = opt
+                                        }
+                                    )
+                                }
                             }
-                        }
 
-                        SectionHeader(
-                            title = stringResource(R.string.manual_endpoint_title),
-                            icon = Icons.Rounded.Dns
-                        )
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            serverOptions.forEach { opt ->
-                                ChoicePill(
-                                    text = opt,
-                                    selected = server == opt,
-                                    onClick = {
-                                        view.haptic(HapticType.CLICK)
-                                        server = opt
-                                    }
-                                )
+                            SectionHeader(
+                                title = stringResource(R.string.manual_endpoint_title),
+                                icon = Icons.Rounded.Dns
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                serverOptions.forEach { opt ->
+                                    ChoicePill(
+                                        text = opt,
+                                        selected = server == opt,
+                                        onClick = {
+                                            view.haptic(HapticType.CLICK)
+                                            server = opt
+                                        }
+                                    )
+                                }
                             }
-                        }
 
-                        SectionHeader(
-                            title = stringResource(R.string.manual_req_mode_title),
-                            icon = Icons.Rounded.Tune
-                        )
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            reqModeOptions.forEach { opt ->
-                                ChoicePill(
-                                    text = opt,
-                                    selected = reqMode == opt,
-                                    onClick = {
-                                        view.haptic(HapticType.CLICK)
-                                        reqMode = opt
-                                    }
-                                )
+                            SectionHeader(
+                                title = stringResource(R.string.manual_req_mode_title),
+                                icon = Icons.Rounded.Tune
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                reqModeOptions.forEach { opt ->
+                                    ChoicePill(
+                                        text = opt,
+                                        selected = reqMode == opt,
+                                        onClick = {
+                                            view.haptic(HapticType.CLICK)
+                                            reqMode = opt
+                                        }
+                                    )
+                                }
                             }
-                        }
 
-                        SectionHeader(
-                            title = stringResource(R.string.manual_gray_channel_title),
-                            icon = Icons.Rounded.Info
-                        )
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            grayOptions.forEach { opt ->
-                                ChoicePill(
-                                    text = if (opt == "0") "Standard (0)" else "Gray Channel ($opt)",
-                                    selected = gray == opt,
-                                    onClick = {
-                                        view.haptic(HapticType.CLICK)
-                                        gray = opt
-                                    }
-                                )
+                            SectionHeader(
+                                title = stringResource(R.string.manual_gray_channel_title),
+                                icon = Icons.Rounded.Info
+                            )
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                grayOptions.forEach { opt ->
+                                    ChoicePill(
+                                        text = if (opt == "0") "Standard (0)" else "Gray Channel ($opt)",
+                                        selected = gray == opt,
+                                        onClick = {
+                                            view.haptic(HapticType.CLICK)
+                                            gray = opt
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -595,138 +606,140 @@ fun ManualQueryScreen(
 
             // 4. Advanced Configuration Accordion Card
             item {
-                OtaCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp)
+                StaggeredItem(visible = showSections, index = 3) {
+                    OtaCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp)
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    view.haptic(HapticType.CLICK)
-                                    showAdvanced = !showAdvanced
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .padding(18.dp)
                         ) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = "Advanced Parameters",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "NV ID, Carrier Override, Beta & Release Channels",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            Icon(
-                                imageVector = if (showAdvanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        AnimatedVisibility(
-                            visible = showAdvanced,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut()
-                        ) {
-                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 18.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                                    .clickable {
+                                        view.haptic(HapticType.CLICK)
+                                        showAdvanced = !showAdvanced
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                HorizontalDivider(
-                                    thickness = 1.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                )
-
-                                OtaTextField(
-                                    value = nvId,
-                                    onValueChange = { nvId = it },
-                                    label = { Text(stringResource(R.string.manual_nv_carrier_label)) },
-                                    placeholder = { Text(stringResource(R.string.manual_nv_placeholder)) }
-                                )
-
-                                OtaTextField(
-                                    value = imei,
-                                    onValueChange = { imei = it },
-                                    label = { Text(stringResource(R.string.manual_imei_override_label)) },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-                                )
-
-                                // Beta Switch
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.4f),
-                                    modifier = Modifier.fillMaxWidth()
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    Icon(
+                                        imageVector = Icons.Rounded.Tune,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Column {
+                                        Text(
+                                            text = "Advanced Parameters",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "NV ID, Carrier Override, Beta & Release Channels",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Icon(
+                                    imageVector = if (showAdvanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            AnimatedVisibility(
+                                visible = showAdvanced,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    HorizontalDivider(
+                                        thickness = 1.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    )
+
+                                    OtaTextField(
+                                        value = nvId,
+                                        onValueChange = { nvId = it },
+                                        label = { Text(stringResource(R.string.manual_nv_carrier_label)) },
+                                        placeholder = { Text(stringResource(R.string.manual_nv_placeholder)) }
+                                    )
+
+                                    OtaTextField(
+                                        value = imei,
+                                        onValueChange = { imei = it },
+                                        label = { Text(stringResource(R.string.manual_imei_override_label)) },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                                    )
+
+                                    // Beta Switch
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.4f),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                            Text(
-                                                text = "Beta & Early Access Channel",
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = "Target preview OTA servers when available",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                                Text(
+                                                    text = "Beta & Early Access Channel",
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "Target preview OTA servers when available",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            OtaSwitch(
+                                                checked = beta,
+                                                onCheckedChange = {
+                                                    view.haptic(HapticType.CLICK)
+                                                    beta = it
+                                                }
                                             )
                                         }
-                                        OtaSwitch(
-                                            checked = beta,
-                                            onCheckedChange = {
-                                                view.haptic(HapticType.CLICK)
-                                                beta = it
-                                            }
-                                        )
                                     }
-                                }
 
-                                Text(stringResource(R.string.manual_lang_code_label), style = MaterialTheme.typography.labelMedium)
-                                Row(
-                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    languageOptions.forEach { opt ->
-                                        ChoicePill(
-                                            text = opt,
-                                            selected = language == opt,
-                                            onClick = {
-                                                view.haptic(HapticType.CLICK)
-                                                language = opt
-                                            }
-                                        )
+                                    Text(stringResource(R.string.manual_lang_code_label), style = MaterialTheme.typography.labelMedium)
+                                    Row(
+                                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        languageOptions.forEach { opt ->
+                                            ChoicePill(
+                                                text = opt,
+                                                selected = language == opt,
+                                                onClick = {
+                                                    view.haptic(HapticType.CLICK)
+                                                    language = opt
+                                                }
+                                            )
+                                        }
                                     }
+
+
                                 }
-
-
                             }
                         }
                     }
@@ -735,139 +748,141 @@ fun ManualQueryScreen(
 
             // 5. Query Action Center (Compact 2x2 Grid)
             item {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
+                StaggeredItem(visible = showSections, index = 4) {
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OtaTonalButton(
-                            text = "Auto-Fill",
-                            icon = Icons.Rounded.AutoFixHigh,
-                            onClick = {
-                                view.haptic(HapticType.CLICK)
-                                val model = DeviceUtils.getSystemProperty("ro.product.model")
-                                val name = DeviceUtils.getSystemProperty("ro.product.name")
-                                val nvIdProp = DeviceUtils.getSystemProperty("ro.build.oplus_nv_id")
-                                val letterProp = DeviceUtils.getOtaVersionLetter()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OtaTonalButton(
+                                text = "Auto-Fill",
+                                icon = Icons.Rounded.AutoFixHigh,
+                                onClick = {
+                                    view.haptic(HapticType.CLICK)
+                                    val model = DeviceUtils.getSystemProperty("ro.product.model")
+                                    val name = DeviceUtils.getSystemProperty("ro.product.name")
+                                    val nvIdProp = DeviceUtils.getSystemProperty("ro.build.oplus_nv_id")
+                                    val letterProp = DeviceUtils.getOtaVersionLetter()
 
-                                if (model.isNotBlank()) productModel = model
-                                if (name.isNotBlank()) productName = name
-                                if (nvIdProp.isNotBlank()) nvId = nvIdProp
-                                if (letterProp.isNotBlank()) versionLetter = letterProp
+                                    if (model.isNotBlank()) productModel = model
+                                    if (name.isNotBlank()) productName = name
+                                    if (nvIdProp.isNotBlank()) nvId = nvIdProp
+                                    if (letterProp.isNotBlank()) versionLetter = letterProp
 
-                                if (name.isNotBlank()) {
-                                    val foundRegion = when {
-                                        name.endsWith("EEA", ignoreCase = true) -> RegionData.regions.find { it.displayName == "EU" }
-                                        name.endsWith("RU", ignoreCase = true) -> RegionData.regions.find { it.displayName == "RU" }
-                                        name.endsWith("IN", ignoreCase = true) -> RegionData.regions.find { it.displayName == "IN" }
-                                        name.endsWith("CN", ignoreCase = true) -> RegionData.regions.find { it.displayName == "CN" }
-                                        else -> RegionData.regions.find { name.endsWith(it.displayName, ignoreCase = true) }
-                                    }
-                                    if (foundRegion != null) {
-                                        region = foundRegion.displayName
-                                        if (serverOptions.contains(foundRegion.serverCode)) {
-                                            server = foundRegion.serverCode
+                                    if (name.isNotBlank()) {
+                                        val foundRegion = when {
+                                            name.endsWith("EEA", ignoreCase = true) -> RegionData.regions.find { it.displayName == "EU" }
+                                            name.endsWith("RU", ignoreCase = true) -> RegionData.regions.find { it.displayName == "RU" }
+                                            name.endsWith("IN", ignoreCase = true) -> RegionData.regions.find { it.displayName == "IN" }
+                                            name.endsWith("CN", ignoreCase = true) -> RegionData.regions.find { it.displayName == "CN" }
+                                            else -> RegionData.regions.find { name.endsWith(it.displayName, ignoreCase = true) }
+                                        }
+                                        if (foundRegion != null) {
+                                            region = foundRegion.displayName
+                                            if (serverOptions.contains(foundRegion.serverCode)) {
+                                                server = foundRegion.serverCode
+                                            }
                                         }
                                     }
-                                }
-                                Toast.makeText(context, context.getString(R.string.toast_device_details_fetched), Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        )
+                                    Toast.makeText(context, context.getString(R.string.toast_device_details_fetched), Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                            )
 
-                        OtaPrimaryButton(
-                            text = "Query Now",
-                            icon = Icons.Rounded.Search,
-                            onClick = {
-                                view.haptic(HapticType.CLICK)
-                                if (productModel.isBlank()) {
-                                    Toast.makeText(context, context.getString(R.string.manual_err_no_model), Toast.LENGTH_SHORT).show()
-                                    return@OtaPrimaryButton
-                                }
-                                viewModel.sendRequest(
-                                    model = productModel,
-                                    displayDeviceName = productName.ifBlank { productModel },
-                                    otaVersion = versionLetter,
-                                    ruiVersion = ruiVersion.toIntOrNull() ?: 4,
-                                    region = region,
-                                    server = server,
-                                    regionsArray = regionOptions.toTypedArray(),
-                                    imei = imei.ifBlank { "0" },
-                                    beta = beta,
-                                    nvId = nvId.ifBlank { null },
-                                    language = language,
-                                    reqMode = reqMode,
-                                    gray = gray.toIntOrNull() ?: 0,
-                                    autoShowDialog = true
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        )
-                    }
+                            OtaPrimaryButton(
+                                text = "Query Now",
+                                icon = Icons.Rounded.Search,
+                                onClick = {
+                                    view.haptic(HapticType.CLICK)
+                                    if (productModel.isBlank()) {
+                                        Toast.makeText(context, context.getString(R.string.manual_err_no_model), Toast.LENGTH_SHORT).show()
+                                        return@OtaPrimaryButton
+                                    }
+                                    viewModel.sendRequest(
+                                        model = productModel,
+                                        displayDeviceName = productName.ifBlank { productModel },
+                                        otaVersion = versionLetter,
+                                        ruiVersion = ruiVersion.toIntOrNull() ?: 4,
+                                        region = region,
+                                        server = server,
+                                        regionsArray = regionOptions.toTypedArray(),
+                                        imei = imei.ifBlank { "0" },
+                                        beta = beta,
+                                        nvId = nvId.ifBlank { null },
+                                        language = language,
+                                        reqMode = reqMode,
+                                        gray = gray.toIntOrNull() ?: 0,
+                                        autoShowDialog = true
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                            )
+                        }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OtaTonalButton(
-                            text = "Multi-Server",
-                            icon = Icons.Rounded.Public,
-                            onClick = {
-                                view.haptic(HapticType.CLICK)
-                                viewModel.sendRequestAcrossServers(
-                                    model = productModel,
-                                    otaVersion = versionLetter,
-                                    ruiVersion = ruiVersion.toIntOrNull() ?: 4,
-                                    region = region,
-                                    servers = serverOptions,
-                                    regionsArray = regionOptions.toTypedArray(),
-                                    imei = imei.ifBlank { "0" },
-                                    beta = beta,
-                                    nvId = nvId.ifBlank { null },
-                                    language = language,
-                                    reqMode = reqMode,
-                                    gray = gray.toIntOrNull() ?: 0,
-                                    displayDeviceName = productName.ifBlank { productModel }
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OtaTonalButton(
+                                text = "Multi-Server",
+                                icon = Icons.Rounded.Public,
+                                onClick = {
+                                    view.haptic(HapticType.CLICK)
+                                    viewModel.sendRequestAcrossServers(
+                                        model = productModel,
+                                        otaVersion = versionLetter,
+                                        ruiVersion = ruiVersion.toIntOrNull() ?: 4,
+                                        region = region,
+                                        servers = serverOptions,
+                                        regionsArray = regionOptions.toTypedArray(),
+                                        imei = imei.ifBlank { "0" },
+                                        beta = beta,
+                                        nvId = nvId.ifBlank { null },
+                                        language = language,
+                                        reqMode = reqMode,
+                                        gray = gray.toIntOrNull() ?: 0,
+                                        displayDeviceName = productName.ifBlank { productModel }
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                            )
 
-                        OtaPrimaryButton(
-                            text = "Full Scan",
-                            icon = Icons.Rounded.Speed,
-                            onClick = {
-                                view.haptic(HapticType.CLICK)
-                                viewModel.sendRequestAcrossVersionsAndServers(
-                                    model = productModel,
-                                    displayDeviceName = productName.ifBlank { productModel },
-                                    baseOtaVersion = versionLetter,
-                                    ruiVersion = ruiVersion.toIntOrNull() ?: 4,
-                                    region = region,
-                                    servers = serverOptions,
-                                    letters = letterOptions,
-                                    reqModes = reqModeOptions,
-                                    imei = imei.ifBlank { "0" },
-                                    beta = beta,
-                                    nvId = nvId.ifBlank { null },
-                                    language = language,
-                                    reqMode = reqMode,
-                                    gray = gray.toIntOrNull() ?: 0
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                        )
+                            OtaPrimaryButton(
+                                text = "Full Scan",
+                                icon = Icons.Rounded.Speed,
+                                onClick = {
+                                    view.haptic(HapticType.CLICK)
+                                    viewModel.sendRequestAcrossVersionsAndServers(
+                                        model = productModel,
+                                        displayDeviceName = productName.ifBlank { productModel },
+                                        baseOtaVersion = versionLetter,
+                                        ruiVersion = ruiVersion.toIntOrNull() ?: 4,
+                                        region = region,
+                                        servers = serverOptions,
+                                        letters = letterOptions,
+                                        reqModes = reqModeOptions,
+                                        imei = imei.ifBlank { "0" },
+                                        beta = beta,
+                                        nvId = nvId.ifBlank { null },
+                                        language = language,
+                                        reqMode = reqMode,
+                                        gray = gray.toIntOrNull() ?: 0
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                            )
+                        }
                     }
                 }
             }
