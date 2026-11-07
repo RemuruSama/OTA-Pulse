@@ -40,9 +40,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -478,29 +480,40 @@ fun HomeUpdateContent(
 
                                         // Side-by-Side Spec Cards
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(IntrinsicSize.Min),
                                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
                                             // Build Type
                                             Surface(
                                                 shape = RoundedCornerShape(14.dp),
                                                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
-                                                modifier = Modifier.weight(1f)
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
                                             ) {
                                                 Column(
-                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                                    verticalArrangement = Arrangement.Center
                                                 ) {
                                                     Text(
                                                         text = "Build Type",
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
+                                                    Spacer(modifier = Modifier.height(2.dp))
                                                     Text(
                                                         text = uiState.buildType.ifBlank { "Official Stable" },
                                                         style = MaterialTheme.typography.titleSmall,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.onSurface
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
                                             }
@@ -509,17 +522,24 @@ fun HomeUpdateContent(
                                             Surface(
                                                 shape = RoundedCornerShape(14.dp),
                                                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
-                                                modifier = Modifier.weight(1f)
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .fillMaxHeight()
                                             ) {
                                                 Column(
-                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                    modifier = Modifier
+                                                        .fillMaxSize()
+                                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                                    verticalArrangement = Arrangement.Center
                                                 ) {
                                                     Text(
                                                         text = "Region",
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
+                                                    Spacer(modifier = Modifier.height(2.dp))
                                                     Text(
                                                         text = "${uiState.deviceRegion} (${uiState.deviceRegion.toFullRegionName()})",
                                                         style = MaterialTheme.typography.titleSmall,
