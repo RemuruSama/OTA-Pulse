@@ -134,6 +134,40 @@ object OtaPulseMotion {
         stiffness = 400f
     )
 
+    /**
+     * Physics-tuned spring for bottom navigation tab expansion and morphing.
+     * Damping 0.78f provides a fluid, organic glide with gentle settling;
+     * stiffness 450f eliminates sluggishness at 120Hz/144Hz displays.
+     */
+    val NavTabSpringSize = spring<androidx.compose.ui.unit.IntSize>(
+        dampingRatio = 0.78f,
+        stiffness = 450f
+    )
+
+    /** Spring for expanding navigation tabs with organic cushion. */
+    val NavTabEnterSpringSize = spring<androidx.compose.ui.unit.IntSize>(
+        dampingRatio = 0.76f,
+        stiffness = 420f
+    )
+
+    /** Stiffer spring for collapsing navigation tabs cleanly without lingering. */
+    val NavTabExitSpringSize = spring<androidx.compose.ui.unit.IntSize>(
+        dampingRatio = 0.88f,
+        stiffness = 550f
+    )
+
+    /** Physics spring for animating tab padding in lockstep with width. */
+    val NavTabSpringDp = spring<Dp>(
+        dampingRatio = 0.78f,
+        stiffness = 450f
+    )
+
+    /** Tactile spring for active navigation icon pop. */
+    val NavTabIconSpring = spring<Float>(
+        dampingRatio = 0.65f,
+        stiffness = 500f
+    )
+
     // ── Shared Element / Predictive Back ──────────────────────────────────
 
     val SharedElementSpec = spring<Float>(

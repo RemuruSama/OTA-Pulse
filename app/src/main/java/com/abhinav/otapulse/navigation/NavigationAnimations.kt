@@ -18,6 +18,8 @@ package com.abhinav.otapulse.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -78,28 +80,25 @@ object NavigationAnimations {
     // ── Bottom Nav (Fade Through) ─────────────────────────────────────────
 
     /**
-     * Fade Through enter: incoming screen fades in from alpha=0 and scales
-     * up from 0.96f — creating a fluid forward transition without latency.
+     * Fade Through enter: incoming screen fades in and subtly scales up from 0.98f,
+     * with a clean 220ms curve that feels lightweight and instantaneous at 120Hz.
      */
     fun bottomNavEnterTransition(): EnterTransition {
         return fadeIn(
-            animationSpec = OtaPulseMotion.NavFadeInSpec
+            animationSpec = tween(durationMillis = 220, delayMillis = 35, easing = LinearOutSlowInEasing)
         ) + scaleIn(
-            initialScale = 0.96f,
-            animationSpec = OtaPulseMotion.NavScaleSpring
+            initialScale = 0.98f,
+            animationSpec = tween(durationMillis = 220, delayMillis = 35, easing = LinearOutSlowInEasing)
         )
     }
 
     /**
-     * Fade Through exit: outgoing screen fades out and scales down to 0.96f
-     * — creating a fluid step-back transition without delay.
+     * Fade Through exit: outgoing screen fades out smoothly in 150ms without delay,
+     * clearing the canvas for the incoming screen.
      */
     fun bottomNavExitTransition(): ExitTransition {
         return fadeOut(
-            animationSpec = OtaPulseMotion.NavFadeOutSpec
-        ) + scaleOut(
-            targetScale = 0.96f,
-            animationSpec = OtaPulseMotion.NavScaleSpring
+            animationSpec = tween(durationMillis = 150, easing = FastOutLinearInEasing)
         )
     }
 

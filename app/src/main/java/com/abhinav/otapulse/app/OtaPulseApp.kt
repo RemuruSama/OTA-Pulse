@@ -19,25 +19,41 @@ package com.abhinav.otapulse.app
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,6 +64,8 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -59,15 +77,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -82,13 +112,18 @@ import com.abhinav.otapulse.core.preferences.AppSettingsPreferences
 import com.abhinav.otapulse.core.preferences.ThemePreferences
 import com.abhinav.otapulse.core.ui.theme.HoloPrimary
 import com.abhinav.otapulse.core.ui.theme.HoloSecondary
+import com.abhinav.otapulse.core.ui.theme.HoloTertiary
+import com.abhinav.otapulse.core.ui.theme.LocalReduceMotion
+import com.abhinav.otapulse.core.ui.theme.OtaPulseMotion
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 import com.abhinav.otapulse.core.ui.theme.ThemeMode
+import com.abhinav.otapulse.core.ui.theme.holographicEdge
 import com.abhinav.otapulse.feature.about.ui.WhatsNewHelper
 import com.abhinav.otapulse.feature.about.ui.WhatsNewSheet
 import com.abhinav.otapulse.feature.downloads.domain.DownloadRepository
 import com.abhinav.otapulse.feature.settings.AppUpdateRepository
 import com.abhinav.otapulse.feature.settings.ui.SupportDeveloperDialog
+import com.abhinav.otapulse.navigation.BottomNavItem
 import com.abhinav.otapulse.navigation.LocalNavBarFabOffset
 import com.abhinav.otapulse.navigation.LocalNavBarHeight
 import com.abhinav.otapulse.navigation.OtaPulseNavGraph
@@ -296,83 +331,253 @@ private fun OtaPulseBottomBar(
     navController: NavHostController,
     currentDestination: NavDestination?,
     isHolographic: Boolean,
-    items: List<com.abhinav.otapulse.navigation.BottomNavItem>
+    items: List<BottomNavItem>
 ) {
-    val view = LocalView.current
+    val reduceMotion = LocalReduceMotion.current
     val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val holoConfig = OtaPulseTheme.holographicConfig
+    val pillShape = CircleShape
 
     Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = navBarsBottom + 16.dp, top = 4.dp),
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 4.dp,
+                bottom = navBarsBottom + 12.dp
+            ),
         contentAlignment = Alignment.Center
     ) {
-        // Use clip+background instead of Surface to avoid any color bleeding
-        // outside the shape (shadow glow, tonal overlay, border bleed)
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50.dp))
-                .background(
-                    color = if (isHolographic)
-                        Color(0xFF0D0D1A).copy(alpha = 0.88f)
-                    else
-                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f)
+        // Outer glow & container
+        val containerModifier = if (isHolographic) {
+            Modifier
+                .shadow(
+                    elevation = 16.dp,
+                    shape = pillShape,
+                    spotColor = HoloPrimary.copy(alpha = 0.5f),
+                    ambientColor = HoloSecondary.copy(alpha = 0.3f)
                 )
+                .holographicEdge(shape = pillShape, config = holoConfig)
+                .clip(pillShape)
+                .background(Color(0xFF0D0D1A).copy(alpha = 0.90f))
+        } else {
+            Modifier
+                .shadow(
+                    elevation = 8.dp,
+                    shape = pillShape,
+                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                    ambientColor = Color.Black.copy(alpha = 0.08f)
+                )
+                .clip(pillShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.94f))
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    shape = pillShape
+                )
+        }
+
+        Box(
+            modifier = containerModifier
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                modifier = Modifier
+                    .animateContentSize(
+                        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else OtaPulseMotion.NavTabEnterSpringSize
+                    )
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEach { item ->
                     val selected = currentDestination?.hierarchy?.any { it.route == item.screen.route } == true
-                    val pillColor = if (isHolographic) {
-                        HoloPrimary.copy(alpha = 0.28f)
-                    } else {
-                        MaterialTheme.colorScheme.primaryContainer
-                    }
-                    val iconColor = if (isHolographic) {
-                        if (selected) HoloSecondary else Color.White.copy(alpha = 0.50f)
-                    } else {
-                        if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50.dp))
-                            .background(color = if (selected) pillColor else Color.Transparent)
-                            .clickable {
-                                if (!selected) {
-                                    view.haptic(HapticType.TICK)
-                                    navController.navigate(item.screen.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
+                    OtaPulseBottomBarItem(
+                        item = item,
+                        selected = selected,
+                        isHolographic = isHolographic,
+                        onClick = {
+                            if (!selected) {
+                                navController.navigate(item.screen.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
                                     }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
                             }
-                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (item.iconRes != null) {
-                            Icon(
-                                painter = painterResource(id = item.iconRes),
-                                contentDescription = stringResource(id = item.labelRes),
-                                tint = iconColor,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        } else {
-                            Icon(
-                                imageVector = if (selected) item.selectedIcon else item.icon,
-                                contentDescription = stringResource(id = item.labelRes),
-                                tint = iconColor,
-                                modifier = Modifier.size(24.dp)
-                            )
                         }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OtaPulseBottomBarItem(
+    item: BottomNavItem,
+    selected: Boolean,
+    isHolographic: Boolean,
+    onClick: () -> Unit
+) {
+    val view = LocalView.current
+    val reduceMotion = LocalReduceMotion.current
+    val label = stringResource(id = item.labelRes)
+    val itemShape = CircleShape
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    // Smooth physics-based press scale
+    val pressScale by animateFloatAsState(
+        targetValue = if (!reduceMotion && isPressed) 0.94f else 1f,
+        animationSpec = if (isPressed) OtaPulseMotion.StackPressSpring else OtaPulseMotion.StackReleaseSpring,
+        label = "nav_item_scale"
+    )
+
+    // Animated internal padding to morph seamlessly with tab expansion
+    val horizontalPadding by animateDpAsState(
+        targetValue = if (selected) 14.dp else 11.dp,
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else OtaPulseMotion.NavTabSpringDp,
+        label = "nav_item_padding"
+    )
+
+    // Animated container background color
+    val targetContainerColor = when {
+        selected && isHolographic -> HoloPrimary.copy(alpha = 0.28f)
+        selected -> MaterialTheme.colorScheme.primaryContainer
+        else -> Color.Transparent
+    }
+    val containerColor by animateColorAsState(
+        targetValue = targetContainerColor,
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "nav_item_container_color"
+    )
+
+    // Animated content/icon tint
+    val targetContentColor = when {
+        isHolographic -> if (selected) HoloSecondary else Color.White.copy(alpha = 0.65f)
+        selected -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val contentColor by animateColorAsState(
+        targetValue = targetContentColor,
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "nav_item_content_color"
+    )
+
+    // Subtle tactile bounce on active icon
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.08f else 1.0f,
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else OtaPulseMotion.NavTabIconSpring,
+        label = "nav_item_icon_scale"
+    )
+
+    // Border highlight for selected item in holographic mode
+    val itemBorder = if (selected && isHolographic) {
+        BorderStroke(1.dp, Brush.horizontalGradient(listOf(HoloPrimary, HoloSecondary)))
+    } else {
+        null
+    }
+
+    Box(
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .clip(itemShape)
+            .then(
+                if (itemBorder != null) Modifier.border(itemBorder, itemShape) else Modifier
+            )
+            .background(color = containerColor)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = contentColor),
+                role = Role.Tab,
+                onClick = {
+                    view.haptic(HapticType.TICK)
+                    onClick()
+                }
+            )
+            .padding(
+                horizontal = horizontalPadding,
+                vertical = 10.dp
+            )
+            .semantics {
+                this.role = Role.Tab
+                this.selected = selected
+                this.contentDescription = label
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            // Icon with crossfade transition between unselected and selected vectors
+            Crossfade(
+                targetState = selected,
+                animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                label = "nav_icon_crossfade"
+            ) { isSel ->
+                val iconModifier = Modifier
+                    .size(24.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
                     }
+
+                if (item.iconRes != null) {
+                    Icon(
+                        painter = painterResource(id = item.iconRes),
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = iconModifier
+                    )
+                } else {
+                    Icon(
+                        imageVector = if (isSel) item.selectedIcon else item.icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = iconModifier
+                    )
+                }
+            }
+
+            // Expanding label with spring transition
+            AnimatedVisibility(
+                visible = selected,
+                enter = if (reduceMotion) fadeIn() else fadeIn(
+                    animationSpec = tween(durationMillis = 200, delayMillis = 50, easing = FastOutSlowInEasing)
+                ) + expandHorizontally(
+                    animationSpec = OtaPulseMotion.NavTabEnterSpringSize,
+                    expandFrom = Alignment.Start,
+                    clip = true
+                ),
+                exit = if (reduceMotion) fadeOut() else fadeOut(
+                    animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
+                ) + shrinkHorizontally(
+                    animationSpec = OtaPulseMotion.NavTabExitSpringSize,
+                    shrinkTowards = Alignment.Start,
+                    clip = true
+                )
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            letterSpacing = 0.1.sp
+                        ),
+                        color = contentColor,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
         }
