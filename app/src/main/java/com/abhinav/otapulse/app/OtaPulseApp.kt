@@ -155,9 +155,24 @@ fun OtaPulseApp(
     var whatsNewData by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showSupportDeveloperDialog by remember { mutableStateOf(false) }
 
+    val visibleBottomNavItems = remember(appSettings.advancedMode) {
+        otaPulseBottomNavItems.filter { it.screen != Screen.OtaTools || appSettings.advancedMode }
+    }
+
+    val topLevelRoutes = remember(visibleBottomNavItems) {
+        visibleBottomNavItems.map { it.screen.route }.toSet()
+    }
+
     LaunchedEffect(navigationEvent) {
         navigationEvent.collect { route ->
+            val isTopLevel = topLevelRoutes.contains(route)
             navController.navigate(route) {
+                if (isTopLevel) {
+                    popUpTo(navController.graph.findStartDestination().id) {
+                        saveState = true
+                    }
+                    restoreState = true
+                }
                 launchSingleTop = true
             }
         }
@@ -189,14 +204,6 @@ fun OtaPulseApp(
             kotlinx.coroutines.delay(800)
             showSupportDeveloperDialog = true
         }
-    }
-
-    val visibleBottomNavItems = remember(appSettings.advancedMode) {
-        otaPulseBottomNavItems.filter { it.screen != Screen.OtaTools || appSettings.advancedMode }
-    }
-
-    val topLevelRoutes = remember(visibleBottomNavItems) {
-        visibleBottomNavItems.map { it.screen.route }.toSet()
     }
     val showBottomBar = currentRoute in topLevelRoutes || currentRoute == null
 

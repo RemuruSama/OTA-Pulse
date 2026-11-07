@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
@@ -59,6 +60,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,7 +102,8 @@ fun ArbCheckerScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val context = LocalContext.current
     val view = LocalView.current
-    var showSections by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    var showSections by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { showSections = true }
 
@@ -111,9 +114,9 @@ fun ArbCheckerScreen(
         }
     }
 
-    var inputUrl by remember { mutableStateOf("") }
-    var selectedLocalUri by remember { mutableStateOf<Uri?>(null) }
-    var selectedLocalName by remember { mutableStateOf("") }
+    var inputUrl by rememberSaveable { mutableStateOf("") }
+    var selectedLocalUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var selectedLocalName by rememberSaveable { mutableStateOf("") }
 
     val pickLocalZipLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -145,6 +148,7 @@ fun ArbCheckerScreen(
         }
     ) { paddingValues ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),

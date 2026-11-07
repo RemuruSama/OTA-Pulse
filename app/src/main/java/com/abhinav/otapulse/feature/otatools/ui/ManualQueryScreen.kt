@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -72,6 +73,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,27 +131,28 @@ fun ManualQueryScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val context = LocalContext.current
     val view = LocalView.current
-    var showSections by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    var showSections by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { showSections = true }
 
     // Form inputs
-    var productModel by remember { mutableStateOf("") }
-    var productName by remember { mutableStateOf("") }
-    var ruiVersion by remember { mutableStateOf("7") }
-    var region by remember { mutableStateOf("GLO") }
-    var versionLetter by remember { mutableStateOf("A") }
-    var server by remember { mutableStateOf("GL") }
+    var productModel by rememberSaveable { mutableStateOf("") }
+    var productName by rememberSaveable { mutableStateOf("") }
+    var ruiVersion by rememberSaveable { mutableStateOf("7") }
+    var region by rememberSaveable { mutableStateOf("GLO") }
+    var versionLetter by rememberSaveable { mutableStateOf("A") }
+    var server by rememberSaveable { mutableStateOf("GL") }
 
     // Advanced inputs
-    var showAdvanced by remember { mutableStateOf(false) }
-    var showInfoDialog by remember { mutableStateOf(false) }
-    var imei by remember { mutableStateOf("0") }
-    var beta by remember { mutableStateOf(false) }
-    var nvId by remember { mutableStateOf("") }
-    var language by remember { mutableStateOf("en-EN") }
-    var reqMode by remember { mutableStateOf("manual") }
-    var gray by remember { mutableStateOf("0") }
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
+    var showInfoDialog by rememberSaveable { mutableStateOf(false) }
+    var imei by rememberSaveable { mutableStateOf("0") }
+    var beta by rememberSaveable { mutableStateOf(false) }
+    var nvId by rememberSaveable { mutableStateOf("") }
+    var language by rememberSaveable { mutableStateOf("en-EN") }
+    var reqMode by rememberSaveable { mutableStateOf("manual") }
+    var gray by rememberSaveable { mutableStateOf("0") }
 
     val regionOptions = remember { RegionData.regions.map { it.displayName } }
     val letterOptions = listOf("A", "C", "F", "H", "J")
@@ -371,6 +374,7 @@ fun ManualQueryScreen(
         }
     ) { paddingValues ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues),
