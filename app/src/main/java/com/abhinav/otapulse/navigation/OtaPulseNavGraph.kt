@@ -47,7 +47,21 @@ fun OtaPulseNavGraph(
         enterTransition = { NavigationAnimations.defaultEnterTransition() },
         exitTransition = { NavigationAnimations.defaultExitTransition() },
         popEnterTransition = { NavigationAnimations.defaultPopEnterTransition() },
-        popExitTransition = { NavigationAnimations.defaultPopExitTransition() }
+        popExitTransition = { NavigationAnimations.defaultPopExitTransition() },
+        predictivePopEnterTransition = { swipeEdge ->
+            NavigationAnimations.predictivePopEnterTransition(
+                initialRoute = initialState.destination.route,
+                targetRoute = targetState.destination.route,
+                swipeEdge = swipeEdge
+            )
+        },
+        predictivePopExitTransition = { swipeEdge ->
+            NavigationAnimations.predictivePopExitTransition(
+                initialRoute = initialState.destination.route,
+                targetRoute = targetState.destination.route,
+                swipeEdge = swipeEdge
+            )
+        }
     ) {
         // ── Top Level Bottom Nav Destinations ──────────────────────────────
         composable(

@@ -116,6 +116,40 @@ object NavigationAnimations {
     fun topLevelPopExitTransition(targetRoute: String?): ExitTransition =
         if (targetRoute in topLevelRoutes) bottomNavExitTransition() else defaultPopExitTransition()
 
+    // ── Predictive Back Transitions ───────────────────────────────────────
+
+    /**
+     * Context-aware predictive pop enter transition.
+     * When navigating back between top-level bottom nav destinations, performs a fade through.
+     * When navigating back to/from secondary destinations, slides and scales in the target screen.
+     */
+    fun predictivePopEnterTransition(
+        initialRoute: String?,
+        targetRoute: String?,
+        swipeEdge: Int = 0
+    ): EnterTransition =
+        if (initialRoute in topLevelRoutes && targetRoute in topLevelRoutes) {
+            bottomNavEnterTransition()
+        } else {
+            defaultPopEnterTransition()
+        }
+
+    /**
+     * Context-aware predictive pop exit transition.
+     * Replaces Navigation Compose 2.10+'s default harsh 70% scale-down with full-width
+     * slide-out motion synchronized to the user's gesture progress.
+     */
+    fun predictivePopExitTransition(
+        initialRoute: String?,
+        targetRoute: String?,
+        swipeEdge: Int = 0
+    ): ExitTransition =
+        if (initialRoute in topLevelRoutes && targetRoute in topLevelRoutes) {
+            bottomNavExitTransition()
+        } else {
+            defaultPopExitTransition()
+        }
+
     // ── Sheet Transitions ─────────────────────────────────────────────────
 
     fun sheetEnterTransition(): EnterTransition {
