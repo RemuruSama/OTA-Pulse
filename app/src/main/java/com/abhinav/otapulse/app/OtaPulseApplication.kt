@@ -17,6 +17,26 @@ class OtaPulseApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var appSettingsPreferences: com.abhinav.otapulse.core.preferences.AppSettingsPreferences
 
+    companion object {
+        @Volatile
+        var instance: OtaPulseApplication? = null
+            private set
+
+        val isGmsAvailable: Boolean by lazy {
+            try {
+                val app = instance
+                if (app != null) {
+                    app.packageManager.getPackageInfo("com.google.android.gms", 0)
+                    true
+                } else {
+                    false
+                }
+            } catch (_: Throwable) {
+                false
+            }
+        }
+    }
+
     override val workManagerConfiguration: Configuration by lazy {
         Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -25,6 +45,7 @@ class OtaPulseApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        instance = this
         DynamicColors.applyToActivitiesIfAvailable(this)
         SoftwareUpdateScheduler.enqueuePeriodicCheck(this, appSettingsPreferences.getAppSettings())
     }

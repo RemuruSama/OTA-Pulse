@@ -96,7 +96,10 @@ class DownloadActionReceiver : BroadcastReceiver() {
                 // Close the notification panel if possible on pre-Android 12 (deprecated & forbidden on API 31+)
                 if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
                     @Suppress("DEPRECATION")
-                    context.sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
+                    @android.annotation.SuppressLint("MissingPermission")
+                    runCatching {
+                        context.sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
+                    }
                 }
                 
                 // Cancel the original software update notification since we're acting on it

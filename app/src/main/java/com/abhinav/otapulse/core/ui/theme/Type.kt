@@ -34,30 +34,42 @@ private val provider = GoogleFont.Provider(
 private val OutfitFont = GoogleFont("Outfit")
 private val InterFont = GoogleFont("Inter")
 
-private val OutfitFontFamily = FontFamily(
-    Font(googleFont = OutfitFont, fontProvider = provider, weight = FontWeight.Medium),
-    Font(googleFont = OutfitFont, fontProvider = provider, weight = FontWeight.SemiBold),
-    Font(googleFont = OutfitFont, fontProvider = provider, weight = FontWeight.Bold)
-)
+private val OutfitFontFamily: FontFamily
+    get() = if (com.abhinav.otapulse.app.OtaPulseApplication.isGmsAvailable) {
+        FontFamily(
+            Font(googleFont = OutfitFont, fontProvider = provider, weight = FontWeight.Medium),
+            Font(googleFont = OutfitFont, fontProvider = provider, weight = FontWeight.SemiBold),
+            Font(googleFont = OutfitFont, fontProvider = provider, weight = FontWeight.Bold)
+        )
+    } else {
+        FontFamily.SansSerif
+    }
 
-private val InterFontFamily = FontFamily(
-    Font(googleFont = InterFont, fontProvider = provider, weight = FontWeight.Normal),
-    Font(googleFont = InterFont, fontProvider = provider, weight = FontWeight.Medium),
-    Font(googleFont = InterFont, fontProvider = provider, weight = FontWeight.SemiBold)
-)
+private val InterFontFamily: FontFamily
+    get() = if (com.abhinav.otapulse.app.OtaPulseApplication.isGmsAvailable) {
+        FontFamily(
+            Font(googleFont = InterFont, fontProvider = provider, weight = FontWeight.Normal),
+            Font(googleFont = InterFont, fontProvider = provider, weight = FontWeight.Medium),
+            Font(googleFont = InterFont, fontProvider = provider, weight = FontWeight.SemiBold)
+        )
+    } else {
+        FontFamily.SansSerif
+    }
 
 /**
  * Material 3 Typography using Google Fonts (Outfit for headings, Inter for body/labels).
- * Falls back to system sans-serif if fonts cannot be downloaded or offline.
+ * Gracefully falls back to system sans-serif on non-GMS devices (e.g., Amazon Fire OS)
+ * or when offline/unavailable.
  */
-val OtaPulseTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = OutfitFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 57.sp,
-        lineHeight = 64.sp,
-        letterSpacing = (-0.25).sp
-    ),
+val OtaPulseTypography: Typography by lazy {
+    Typography(
+        displayLarge = TextStyle(
+            fontFamily = OutfitFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 57.sp,
+            lineHeight = 64.sp,
+            letterSpacing = (-0.25).sp
+        ),
     displayMedium = TextStyle(
         fontFamily = OutfitFontFamily,
         fontWeight = FontWeight.SemiBold,
@@ -157,4 +169,6 @@ val OtaPulseTypography = Typography(
         letterSpacing = 0.5.sp
     )
 )
+}
+
 
