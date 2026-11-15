@@ -17,6 +17,7 @@
 package com.abhinav.otapulse.feature.watchlist.ui
 
 import android.app.Application
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -43,6 +44,7 @@ import com.abhinav.otapulse.ota.engine.OtaExtractor
 import com.abhinav.otapulse.arb.worker.PartitionExtractorWorker
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -377,6 +379,45 @@ class WatchlistViewModel @Inject constructor(
     fun setEnabled(id: String, enabled: Boolean) = watchlistRepository.setEnabled(id, enabled)
 
     fun clearAll() = watchlistRepository.clearAll()
+
+    fun exportWatchlistToFile(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val json = watchlistRepository.exportWatchlist()
+                val context = getApplication<Application>()
+                context.contentResolver.openOutputStream(uri)?.use { os ->
+                    os.write(json.toByteArray(Charsets.UTF_8))
+                }
+                _uiState.update { it.copy(toastMessage = "Watchlist exported successfully") }
+            } catch (e: Exception) {
+                Log.e("WatchlistViewModel", "Failed to export watchlist", e)
+                _uiState.update { it.copy(toastMessage = "Export failed: ${e.message}") }
+            }
+        }
+    }
+
+    fun importWatchlistFromFile(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val context = getApplication<Application>()
+                val json = context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    inputStream.bufferedReader(Charsets.UTF_8).readText()
+                } ?: throw IllegalArgumentException("Could not read file")
+                val result = watchlistRepository.importWatchlist(json)
+                result.fold(
+                    onSuccess = { count ->
+                        _uiState.update { it.copy(toastMessage = "Imported $count device(s) successfully") }
+                    },
+                    onFailure = { error ->
+                        _uiState.update { it.copy(toastMessage = "Import failed: ${error.message}") }
+                    }
+                )
+            } catch (e: Exception) {
+                Log.e("WatchlistViewModel", "Failed to import watchlist", e)
+                _uiState.update { it.copy(toastMessage = "Import failed: ${e.message}") }
+            }
+        }
+    }
 
     fun clearToast() {
         _uiState.update { it.copy(toastMessage = null) }

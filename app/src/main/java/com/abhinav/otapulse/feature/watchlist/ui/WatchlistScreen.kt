@@ -16,8 +16,11 @@
 
 package com.abhinav.otapulse.feature.watchlist.ui
 
+import android.net.Uri
 import android.text.format.DateUtils
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -52,6 +55,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -61,6 +65,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -164,6 +169,8 @@ fun WatchlistScreen(
         onRemoveDevice = { id -> viewModel.removeDevice(id) },
         onPromptClearAll = { showClearConfirm = true },
         onOpenIntervalDialog = { showIntervalDialog = true },
+        onExportWatchlist = { uri -> viewModel.exportWatchlistToFile(uri) },
+        onImportWatchlist = { uri -> viewModel.importWatchlistFromFile(uri) },
         modifier = modifier
     )
 
@@ -430,12 +437,25 @@ fun WatchlistContent(
     onRemoveDevice: (String) -> Unit,
     onPromptClearAll: () -> Unit,
     onOpenIntervalDialog: () -> Unit,
+    onExportWatchlist: (Uri) -> Unit = {},
+    onImportWatchlist: (Uri) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val view = LocalView.current
     val listState = rememberLazyListState()
     var showSections by rememberSaveable { mutableStateOf(false) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        uri?.let { onExportWatchlist(it) }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { onImportWatchlist(it) }
+    }
 
     LaunchedEffect(Unit) { showSections = true }
 
@@ -450,6 +470,26 @@ fun WatchlistContent(
                 scrollBehavior = scrollBehavior,
                 onNavigateBack = onNavigateBack,
                 actions = {
+                    IconButton(onClick = {
+                        view.haptic(HapticType.CLICK)
+                        exportLauncher.launch("watchlist_backup.json")
+                    }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Upload,
+                            contentDescription = "Export Watchlist",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(onClick = {
+                        view.haptic(HapticType.CLICK)
+                        importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+                    }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Download,
+                            contentDescription = "Import Watchlist",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     IconButton(onClick = {
                         view.haptic(HapticType.CLICK)
                         onShowInfoDialog()

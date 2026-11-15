@@ -80,7 +80,8 @@ class WatchlistRepository @Inject constructor(
             try {
                 val json = gson.toJson(devices)
                 prefs.edit().putString(KEY_WATCHLIST_JSON, json).apply()
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                android.util.Log.e("WatchlistRepository", "Failed to save watchlist to preferences", e)
             }
         }
     }
@@ -213,6 +214,36 @@ class WatchlistRepository @Inject constructor(
     fun clearAll() {
         synchronized(lock) {
             saveWatchlistLocked(emptyList())
+        }
+    }
+
+    fun exportWatchlist(): String {
+        synchronized(lock) {
+            return gson.toJson(_watchlistFlow.value)
+        }
+    }
+
+    fun importWatchlist(json: String): Result<Int> {
+        return runCatching {
+            val type = object : TypeToken<List<WatchlistDevice>>() {}.type
+            val imported: List<WatchlistDevice> = gson.fromJson(json, type) ?: emptyList()
+            if (imported.isEmpty()) return@runCatching 0
+
+            synchronized(lock) {
+                val current = _watchlistFlow.value.toMutableList()
+                var count = 0
+                imported.forEach { device ->
+                    val existingIndex = current.indexOfFirst { it.id == device.id }
+                    if (existingIndex >= 0) {
+                        current[existingIndex] = device
+                    } else {
+                        current.add(device)
+                    }
+                    count++
+                }
+                saveWatchlistLocked(current)
+                count
+            }
         }
     }
 }

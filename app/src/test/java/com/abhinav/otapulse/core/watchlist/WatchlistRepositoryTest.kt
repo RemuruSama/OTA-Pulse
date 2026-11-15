@@ -133,5 +133,39 @@ class WatchlistRepositoryTest {
         assertEquals(123456789L, checked.lastCheckedTime)
         assertEquals("TEST001_15.0.0.100(EX01)", checked.lastNotifiedVersion)
     }
+
+    @Test
+    fun testExportAndImportWatchlistRoundTrip() {
+        val original = listOf(
+            WatchlistDevice(
+                id = "realme_gt_7_pro_in",
+                deviceName = "realme GT 7 Pro",
+                productModel = "RMX5200",
+                productName = "RMX5200IN",
+                region = "IN",
+                firmwareVersion = "RMX5200_15.0.0.100(EX01)",
+                enabled = true
+            ),
+            WatchlistDevice(
+                id = "oneplus_12r_eu",
+                deviceName = "OnePlus 12R",
+                productModel = "CPH2585",
+                productName = "CPH2585EEA",
+                region = "EU",
+                firmwareVersion = "CPH2585_14.0.0.800(EX01)",
+                enabled = false
+            )
+        )
+
+        val exportedJson = gson.toJson(original)
+        assertTrue(exportedJson.isNotBlank())
+
+        val type = object : TypeToken<List<WatchlistDevice>>() {}.type
+        val importedList: List<WatchlistDevice> = gson.fromJson(exportedJson, type)
+
+        assertEquals(2, importedList.size)
+        assertEquals(original[0], importedList[0])
+        assertEquals(original[1], importedList[1])
+    }
 }
 
