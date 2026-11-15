@@ -152,6 +152,7 @@ dependencies {
     implementation(libs.json)
 
     implementation(libs.okhttp)
+    implementation(libs.timber)
     implementation(libs.markwon)
 
     // Room
