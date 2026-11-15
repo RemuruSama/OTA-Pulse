@@ -127,6 +127,19 @@
     <string name="browser_webview_version_title">WebView version</string>
     <string name="browser_webview_version_unavailable">Unavailable</string>
 
+    <!-- Downloads Settings -->
+    <string name="settings_downloads_title">Downloads</string>
+    <string name="settings_wifi_only_title">Wi-Fi Only Downloads</string>
+    <string name="settings_wifi_only_summary">Download OTA packages only when connected to an unmetered Wi-Fi network</string>
+    <string name="settings_download_location_title">Download Location</string>
+    <string name="settings_download_location_default">Default (App Storage)</string>
+    <string name="settings_bandwidth_throttle_title">Bandwidth Limit</string>
+    <string name="settings_bandwidth_throttle_summary">Throttle download speed to conserve network bandwidth</string>
+    <string name="settings_throttle_kbps_title">Speed Limit (KB/s)</string>
+    <string name="settings_speed_unlimited">Unlimited</string>
+    <string name="settings_auto_extract_title">Auto-Extract After Download</string>
+    <string name="settings_auto_extract_summary">Automatically extract boot partitions after a download completes</string>
+
     <!-- DownloadNotificationHelper -->
     <string name="notif_download_complete">Download Complete</string>
     <string name="notif_download_failed">Download Failed</string>

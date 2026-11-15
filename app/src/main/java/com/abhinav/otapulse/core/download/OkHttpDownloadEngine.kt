@@ -46,7 +46,8 @@ import javax.inject.Singleton
 @Singleton
 class OkHttpDownloadEngine @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val gson: Gson
+    private val gson: Gson,
+    private val appSettingsPreferences: com.abhinav.otapulse.core.preferences.AppSettingsPreferences
 ) {
 
     private val prefs: SharedPreferences =
@@ -275,6 +276,15 @@ class OkHttpDownloadEngine @Inject constructor(
     }
 
     private suspend fun attemptDownload(id: Int, url: String): DownloadResult {
+        if (appSettingsPreferences.getAppSettings().wifiOnlyDownloads) {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            val isMetered = cm?.isActiveNetworkMetered ?: false
+            if (isMetered) {
+                Log.w(TAG, "[$id] Wi-Fi-only downloads enabled but network is metered. Aborting.")
+                return DownloadResult.NetworkError(DownloadError.NO_NETWORK_CONNECTION, null)
+            }
+        }
+
         val rec = getRecord(id) ?: return DownloadResult.FatalError(DownloadError.UNKNOWN, null)
         val targetFile = File(rec.file)
         targetFile.parentFile?.mkdirs()
@@ -423,6 +433,12 @@ class OkHttpDownloadEngine @Inject constructor(
         var lastWritten = written
         var speedBytesPerSec = 0L
 
+        val throttleKbps = appSettingsPreferences.getAppSettings().let {
+            if (it.bandwidthThrottleEnabled && it.bandwidthThrottleKbps > 0) it.bandwidthThrottleKbps else 0
+        }
+        var throttleWindowStart = System.currentTimeMillis()
+        var throttleWindowBytes = 0L
+
         return try {
             while (currentCoroutineContext().isActive) {
                 if (pauseRequested[id] == true) return DownloadResult.Paused
@@ -430,6 +446,22 @@ class OkHttpDownloadEngine @Inject constructor(
                 if (read == -1) break
                 raf.write(buffer, 0, read)
                 written += read
+
+                if (throttleKbps > 0) {
+                    throttleWindowBytes += read
+                    val expectedMs = (throttleWindowBytes * 1000L) / (throttleKbps * 1024L)
+                    val actualMs = System.currentTimeMillis() - throttleWindowStart
+                    if (expectedMs > actualMs) {
+                        val delayMs = expectedMs - actualMs
+                        if (delayMs > 0) {
+                            kotlinx.coroutines.delay(delayMs)
+                        }
+                    }
+                    if (actualMs >= 1000L) {
+                        throttleWindowStart = System.currentTimeMillis()
+                        throttleWindowBytes = 0L
+                    }
+                }
 
                 val now = System.currentTimeMillis()
                 val elapsed = now - lastProgressReport

@@ -22,6 +22,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import android.webkit.WebView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -148,6 +149,11 @@ fun SettingsScreen(
         onSetBrowserShowControls = viewModel::setBrowserShowControls,
         onSetCheckIntervalHours = viewModel::setCheckIntervalHours,
         onSetCheckInterval = viewModel::setCheckInterval,
+        onSetWifiOnlyDownloads = viewModel::setWifiOnlyDownloads,
+        onSetDownloadLocation = viewModel::setDownloadLocation,
+        onSetBandwidthThrottleEnabled = viewModel::setBandwidthThrottleEnabled,
+        onSetBandwidthThrottleKbps = viewModel::setBandwidthThrottleKbps,
+        onSetAutoExtractAfterDownload = viewModel::setAutoExtractAfterDownload,
         onExportToFile = viewModel::exportToFile,
         onImportFromFile = viewModel::importFromFile,
         isIgnoringBattery = isIgnoringBattery,
@@ -178,6 +184,11 @@ fun SettingsContent(
     onSetBrowserShowControls: (Boolean) -> Unit = {},
     onSetCheckIntervalHours: (Long) -> Unit = {},
     onSetCheckInterval: (Long, Long) -> Unit = { _, _ -> },
+    onSetWifiOnlyDownloads: (Boolean) -> Unit = {},
+    onSetDownloadLocation: (String) -> Unit = {},
+    onSetBandwidthThrottleEnabled: (Boolean) -> Unit = {},
+    onSetBandwidthThrottleKbps: (Int) -> Unit = {},
+    onSetAutoExtractAfterDownload: (Boolean) -> Unit = {},
     onExportToFile: (Uri) -> Unit = {},
     onImportFromFile: (Uri) -> Unit = {},
     isIgnoringBattery: Boolean = false,
@@ -192,12 +203,28 @@ fun SettingsContent(
     var showContributorsDialog by remember { mutableStateOf(false) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
 
+    var showThrottleDialog by remember { mutableStateOf(false) }
+
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri?.let { onExportToFile(it) }
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let { pendingImportUri = it }
+    }
+
+    val locationPickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            } catch (e: Exception) {
+                Log.w("SettingsScreen", "Failed to take persistable URI permission", e)
+            }
+            onSetDownloadLocation(uri.toString())
+        }
     }
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -261,6 +288,17 @@ fun SettingsContent(
             }
 
             StaggeredItem(visible = showSections, index = 3) {
+                DownloadsSection(
+                    appSettings = appSettings,
+                    onWifiOnlyChanged = onSetWifiOnlyDownloads,
+                    onLocationClick = { locationPickerLauncher.launch(null) },
+                    onThrottleEnabledChanged = onSetBandwidthThrottleEnabled,
+                    onThrottleSpeedClick = { showThrottleDialog = true },
+                    onAutoExtractChanged = onSetAutoExtractAfterDownload
+                )
+            }
+
+            StaggeredItem(visible = showSections, index = 4) {
                 DataSection(
                     onExportClick = {
                         val dateFormat = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
@@ -273,7 +311,7 @@ fun SettingsContent(
                 )
             }
 
-            StaggeredItem(visible = showSections, index = 4) {
+            StaggeredItem(visible = showSections, index = 5) {
                 AboutSection(
                     onLibrariesClick = onNavigateToLibraries,
                     onDeveloperClick = { showDeveloperDialog = true }
@@ -319,6 +357,17 @@ fun SettingsContent(
             onConfirm = {
                 onImportFromFile(uri)
                 pendingImportUri = null
+            }
+        )
+    }
+
+    if (showThrottleDialog) {
+        BandwidthThrottleDialog(
+            currentKbps = appSettings.bandwidthThrottleKbps,
+            onDismiss = { showThrottleDialog = false },
+            onConfirm = { kbps ->
+                onSetBandwidthThrottleKbps(kbps)
+                showThrottleDialog = false
             }
         )
     }
@@ -977,6 +1026,72 @@ private fun BrowserSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DownloadsSection(
+    appSettings: AppSettings,
+    onWifiOnlyChanged: (Boolean) -> Unit,
+    onLocationClick: () -> Unit,
+    onThrottleEnabledChanged: (Boolean) -> Unit,
+    onThrottleSpeedClick: () -> Unit,
+    onAutoExtractChanged: (Boolean) -> Unit
+) {
+    OtaCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.settings_downloads_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_wifi_only_title),
+                subtitle = stringResource(R.string.settings_wifi_only_summary),
+                checked = appSettings.wifiOnlyDownloads,
+                onCheckedChange = onWifiOnlyChanged
+            )
+
+            val displayLocation = if (appSettings.downloadLocation.isBlank()) {
+                stringResource(R.string.settings_download_location_default)
+            } else {
+                Uri.parse(appSettings.downloadLocation).lastPathSegment ?: appSettings.downloadLocation
+            }
+            SettingsClickableRow(
+                title = stringResource(R.string.settings_download_location_title),
+                subtitle = displayLocation,
+                onClick = onLocationClick
+            )
+
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_bandwidth_throttle_title),
+                subtitle = stringResource(R.string.settings_bandwidth_throttle_summary),
+                checked = appSettings.bandwidthThrottleEnabled,
+                onCheckedChange = onThrottleEnabledChanged
+            )
+
+            if (appSettings.bandwidthThrottleEnabled) {
+                val speedText = if (appSettings.bandwidthThrottleKbps > 0) {
+                    "${appSettings.bandwidthThrottleKbps} KB/s"
+                } else {
+                    stringResource(R.string.settings_speed_unlimited)
+                }
+                SettingsClickableRow(
+                    title = stringResource(R.string.settings_throttle_kbps_title),
+                    subtitle = speedText,
+                    onClick = onThrottleSpeedClick
+                )
+            }
+
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_auto_extract_title),
+                subtitle = stringResource(R.string.settings_auto_extract_summary),
+                checked = appSettings.autoExtractAfterDownload,
+                onCheckedChange = onAutoExtractChanged
+            )
         }
     }
 }

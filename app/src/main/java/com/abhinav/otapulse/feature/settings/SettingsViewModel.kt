@@ -94,6 +94,20 @@ class SettingsViewModel @Inject constructor(
     fun setBrowserDesktopMode(enabled: Boolean) = appSettingsPreferences.setBrowserDesktopMode(enabled)
     fun setBrowserShowControls(enabled: Boolean) = appSettingsPreferences.setBrowserShowControls(enabled)
     fun setShowJsonOutput(enabled: Boolean) = appSettingsPreferences.setShowJsonOutput(enabled)
+    fun setWifiOnlyDownloads(enabled: Boolean) {
+        appSettingsPreferences.setWifiOnlyDownloads(enabled)
+        if (appSettingsPreferences.getAppSettings().autoSoftwareUpdateCheck) {
+            SoftwareUpdateScheduler.enqueuePeriodicCheck(
+                getApplication(),
+                appSettings = appSettingsPreferences.getAppSettings(),
+                replaceExisting = true
+            )
+        }
+    }
+    fun setDownloadLocation(path: String) = appSettingsPreferences.setDownloadLocation(path)
+    fun setBandwidthThrottleEnabled(enabled: Boolean) = appSettingsPreferences.setBandwidthThrottleEnabled(enabled)
+    fun setBandwidthThrottleKbps(kbps: Int) = appSettingsPreferences.setBandwidthThrottleKbps(kbps)
+    fun setAutoExtractAfterDownload(enabled: Boolean) = appSettingsPreferences.setAutoExtractAfterDownload(enabled)
 
     fun setAutoSoftwareUpdateCheck(enabled: Boolean) {
         appSettingsPreferences.setAutoSoftwareUpdateCheck(enabled)

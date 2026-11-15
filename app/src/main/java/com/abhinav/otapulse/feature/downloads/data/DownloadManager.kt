@@ -43,7 +43,8 @@ import javax.inject.Singleton
 class DownloadManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val engine: OkHttpDownloadEngine,
-    private val notificationHelper: DownloadNotificationHelper
+    private val notificationHelper: DownloadNotificationHelper,
+    private val appSettingsPreferences: com.abhinav.otapulse.core.preferences.AppSettingsPreferences
 ) : DownloadRepository, DownloadListener {
 
     private val _allDownloads = MutableStateFlow<List<DownloadInfo>>(emptyList())
@@ -102,12 +103,24 @@ class DownloadManager @Inject constructor(
         regionName: String,
         resolvedInfo: OtaResolver.ResolvedUrlInfo?
     ): File {
-        val baseDir = File(
-            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                ?: context.getExternalFilesDir(null)
-                ?: context.filesDir,
-            Component.OTA_UPDATES_DIR
-        )
+        val customLoc = appSettingsPreferences.getAppSettings().downloadLocation
+        val baseDir = if (customLoc.isNotBlank()) {
+            val customDir = File(customLoc)
+            if (customDir.exists() || customDir.mkdirs()) customDir
+            else File(
+                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                    ?: context.getExternalFilesDir(null)
+                    ?: context.filesDir,
+                Component.OTA_UPDATES_DIR
+            )
+        } else {
+            File(
+                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                    ?: context.getExternalFilesDir(null)
+                    ?: context.filesDir,
+                Component.OTA_UPDATES_DIR
+            )
+        }
 
         // Structure: OTAPulseDownloader/Firmware/<region>-<versionName>/
         val firmwareDir = File(baseDir, "Firmware")
@@ -469,6 +482,11 @@ class DownloadManager @Inject constructor(
             // --- MD5 Verification ---
             verifyMd5(record)
 
+            val appSettings = appSettingsPreferences.getAppSettings()
+            if (appSettings.autoExtractAfterDownload) {
+                tryAutoExtract(record)
+            }
+
             // Stop foreground service if no more active downloads
             stopForegroundServiceIfIdle()
         }
@@ -514,6 +532,29 @@ class DownloadManager @Inject constructor(
             Md5Status.FAILED -> notificationHelper.showMd5FailedNotification(downloadInfo)
             else -> { /* No notification change for SKIPPED/ERROR */ }
         }
+    }
+
+    private fun tryAutoExtract(record: DownloadRecord) {
+        val otaUpdateString = record.extras["otaUpdate"] ?: ""
+        val otaUpdate = if (otaUpdateString.isBlank()) null else OtaUpdate.fromString(otaUpdateString)
+        val targetFile = File(record.file)
+        if (!targetFile.exists()) return
+
+        val versionName = otaUpdate?.versionName ?: targetFile.nameWithoutExtension
+        val regionName = record.extras["region"] ?: ""
+        val workRequest = androidx.work.OneTimeWorkRequestBuilder<com.abhinav.otapulse.arb.worker.PartitionExtractorWorker>()
+            .setInputData(
+                androidx.work.workDataOf(
+                    com.abhinav.otapulse.arb.worker.PartitionExtractorWorker.KEY_SOURCE to targetFile.absolutePath,
+                    com.abhinav.otapulse.arb.worker.PartitionExtractorWorker.KEY_URL to targetFile.absolutePath,
+                    com.abhinav.otapulse.arb.worker.PartitionExtractorWorker.KEY_VERSION_NAME to versionName,
+                    com.abhinav.otapulse.arb.worker.PartitionExtractorWorker.KEY_PARTITION_NAMES to arrayOf("boot", "init_boot"),
+                    com.abhinav.otapulse.arb.worker.PartitionExtractorWorker.KEY_REGION_NAME to regionName
+                )
+            )
+            .build()
+        androidx.work.WorkManager.getInstance(context).enqueue(workRequest)
+        Log.i(TAG, "Enqueued auto-extraction for ${targetFile.name}")
     }
 
     override fun onError(record: DownloadRecord, error: DownloadError, throwable: Throwable?) {

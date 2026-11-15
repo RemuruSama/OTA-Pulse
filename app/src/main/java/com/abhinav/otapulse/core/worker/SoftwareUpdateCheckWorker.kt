@@ -87,6 +87,14 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
             return Result.success()
         }
 
+        if (!isManual && appSettings.wifiOnlyDownloads) {
+            val cm = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
+            if (cm?.isActiveNetworkMetered == true) {
+                Log.d(TAG, "Wi-Fi only enabled and network is metered, skipping check")
+                return Result.retry()
+            }
+        }
+
         // Set status to checking immediately for widgets/tiles
         OtaStatusStore.saveChecking(applicationContext)
         OtaStatusStore.notifyStatusChanged(applicationContext)

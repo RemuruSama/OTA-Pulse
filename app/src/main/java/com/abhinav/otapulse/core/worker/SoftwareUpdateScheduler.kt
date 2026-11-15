@@ -49,8 +49,9 @@ object SoftwareUpdateScheduler {
 
         val totalMinutes = maxOf(15L, settings.checkIntervalHours * 60L + settings.checkIntervalMinutes)
 
+        val networkType = if (settings.wifiOnlyDownloads) NetworkType.UNMETERED else NetworkType.CONNECTED
         val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .setRequiredNetworkType(networkType)
             .build()
 
         val workRequest = PeriodicWorkRequestBuilder<SoftwareUpdateCheckWorker>(

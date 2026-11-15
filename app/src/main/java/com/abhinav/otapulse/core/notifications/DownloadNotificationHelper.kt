@@ -155,6 +155,11 @@ class DownloadNotificationHelper @Inject constructor(
             .setProgress(100, downloadInfo.progress, false)
             .setShowWhen(true)
 
+        val speedDisplay = FormatUtils.formatDownloadSpeed(downloadInfo.speed)
+        if (speedDisplay.isNotBlank() && downloadInfo.status != DownloadStatus.PAUSED) {
+            builder.setSubText(speedDisplay)
+        }
+
         // Cancel Action
         val cancelIntent = DownloadActionReceiver.getCancelIntent(context, downloadInfo.id)
         val cancelPendingIntent = PendingIntent.getBroadcast(

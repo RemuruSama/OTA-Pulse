@@ -34,7 +34,12 @@ data class AppSettings(
     val arbDetection: Boolean = true,
     val browserDesktopMode: Boolean = false,
     val browserShowControls: Boolean = true,
-    val showJsonOutput: Boolean = false
+    val showJsonOutput: Boolean = false,
+    val wifiOnlyDownloads: Boolean = false,
+    val downloadLocation: String = "", // empty = default
+    val bandwidthThrottleEnabled: Boolean = false,
+    val bandwidthThrottleKbps: Int = 0, // 0 = unlimited
+    val autoExtractAfterDownload: Boolean = false
 )
 
 @Singleton
@@ -54,6 +59,11 @@ class AppSettingsPreferences @Inject constructor(
         const val PREF_BROWSER_DESKTOP_MODE = "browser_desktop_mode"
         const val PREF_BROWSER_SHOW_CONTROLS = "browser_show_controls"
         const val PREF_SHOW_JSON_OUTPUT = "show_json_output"
+        const val PREF_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
+        const val PREF_DOWNLOAD_LOCATION = "download_location"
+        const val PREF_BANDWIDTH_THROTTLE_ENABLED = "bandwidth_throttle_enabled"
+        const val PREF_BANDWIDTH_THROTTLE_KBPS = "bandwidth_throttle_kbps"
+        const val PREF_AUTO_EXTRACT_AFTER_DOWNLOAD = "auto_extract_after_download"
         const val DEFAULT_CHECK_INTERVAL_HOURS = 6L
         const val DEFAULT_CHECK_INTERVAL_MINUTES = 0L
     }
@@ -77,7 +87,12 @@ class AppSettingsPreferences @Inject constructor(
             arbDetection = prefs.getBoolean(PREF_ARB_DETECTION_ENABLED, true),
             browserDesktopMode = prefs.getBoolean(PREF_BROWSER_DESKTOP_MODE, false),
             browserShowControls = prefs.getBoolean(PREF_BROWSER_SHOW_CONTROLS, true),
-            showJsonOutput = prefs.getBoolean(PREF_SHOW_JSON_OUTPUT, false)
+            showJsonOutput = prefs.getBoolean(PREF_SHOW_JSON_OUTPUT, false),
+            wifiOnlyDownloads = prefs.getBoolean(PREF_WIFI_ONLY_DOWNLOADS, false),
+            downloadLocation = prefs.getString(PREF_DOWNLOAD_LOCATION, "").orEmpty(),
+            bandwidthThrottleEnabled = prefs.getBoolean(PREF_BANDWIDTH_THROTTLE_ENABLED, false),
+            bandwidthThrottleKbps = prefs.getInt(PREF_BANDWIDTH_THROTTLE_KBPS, 0),
+            autoExtractAfterDownload = prefs.getBoolean(PREF_AUTO_EXTRACT_AFTER_DOWNLOAD, false)
         )
     }
 
@@ -118,6 +133,26 @@ class AppSettingsPreferences @Inject constructor(
 
     fun setShowJsonOutput(enabled: Boolean) {
         prefs.edit().putBoolean(PREF_SHOW_JSON_OUTPUT, enabled).apply()
+    }
+
+    fun setWifiOnlyDownloads(enabled: Boolean) {
+        prefs.edit().putBoolean(PREF_WIFI_ONLY_DOWNLOADS, enabled).apply()
+    }
+
+    fun setDownloadLocation(path: String) {
+        prefs.edit().putString(PREF_DOWNLOAD_LOCATION, path).apply()
+    }
+
+    fun setBandwidthThrottleEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(PREF_BANDWIDTH_THROTTLE_ENABLED, enabled).apply()
+    }
+
+    fun setBandwidthThrottleKbps(kbps: Int) {
+        prefs.edit().putInt(PREF_BANDWIDTH_THROTTLE_KBPS, kbps).apply()
+    }
+
+    fun setAutoExtractAfterDownload(enabled: Boolean) {
+        prefs.edit().putBoolean(PREF_AUTO_EXTRACT_AFTER_DOWNLOAD, enabled).apply()
     }
 }
 
