@@ -21,6 +21,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -56,6 +57,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -846,25 +848,11 @@ fun HomeUpdateContent(
                                             }
                                         }
 
-                                        // Upgrade Tips / Summary Banner
-                                        if (!ota.upgradeTips.isNullOrBlank() || !ota.firstTitle.isNullOrBlank()) {
-                                            val tipText = ota.upgradeTips?.replace("%s", "")?.trim()?.takeIf { it.isNotEmpty() }
-                                                ?: ota.firstTitle?.lines()?.firstOrNull()?.trim() ?: ""
-                                            if (tipText.isNotBlank()) {
-                                                Surface(
-                                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    modifier = Modifier.fillMaxWidth()
-                                                ) {
-                                                    Text(
-                                                        text = tipText,
-                                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
+                                        // Changelog Snippet (first 2-3 lines, tap to expand)
+                                        HomeChangelogSnippet(
+                                            ota = ota,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
 
                                         HorizontalDivider(
                                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
@@ -977,6 +965,113 @@ fun HomeUpdateContent(
         )
 
         Spacer(modifier = Modifier.height(LocalNavBarHeight.current))
+    }
+}
+
+@Composable
+private fun HomeChangelogSnippet(
+    ota: OtaUpdate,
+    modifier: Modifier = Modifier
+) {
+    val panelUrl = ota.panelUrl ?: ota.descriptionUrl
+    var isExpanded by remember { mutableStateOf(false) }
+    var changelogText by remember(panelUrl, ota.changelogText) {
+        mutableStateOf(ota.changelogText?.let { com.abhinav.otapulse.ota.changelog.OtaChangelogParser.parse(it) } ?: "")
+    }
+    var isLoading by remember(panelUrl) { mutableStateOf(!panelUrl.isNullOrBlank() && changelogText.isBlank()) }
+
+    LaunchedEffect(panelUrl) {
+        if (!panelUrl.isNullOrBlank() && changelogText.isBlank()) {
+            isLoading = true
+            val result = com.abhinav.otapulse.ota.changelog.OtaChangelogFetcher.getDefault().fetchChangelog(panelUrl)
+            result.onSuccess { raw ->
+                val parsed = com.abhinav.otapulse.ota.changelog.OtaChangelogParser.parse(raw)
+                changelogText = parsed.ifBlank { raw }
+                isLoading = false
+            }.onFailure {
+                isLoading = false
+            }
+        }
+    }
+
+    val displaySource = changelogText.ifBlank {
+        ota.upgradeTips?.replace("%s", "")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: ota.firstTitle?.lines()?.firstOrNull()?.trim() ?: ""
+    }
+
+    if (displaySource.isNotBlank() || isLoading) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+            modifier = modifier
+                .fillMaxWidth()
+                .clickable { isExpanded = !isExpanded }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp)
+                    .animateContentSize()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Notes,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "CHANGELOG",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp
+                            ),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Text(
+                        text = if (isExpanded) "Tap to collapse" else "Tap to expand",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                if (isLoading) {
+                    Text(
+                        text = "Fetching changelog...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    val cleanLines = displaySource
+                        .lines()
+                        .map { it.trim().removePrefix("#").removePrefix("-").trim() }
+                        .filter { it.isNotBlank() }
+
+                    val previewLines = cleanLines.take(3).joinToString("\n")
+                    val fullText = cleanLines.joinToString("\n")
+
+                    Text(
+                        text = if (isExpanded) fullText else previewLines,
+                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = if (isExpanded) Int.MAX_VALUE else 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
     }
 }
 
