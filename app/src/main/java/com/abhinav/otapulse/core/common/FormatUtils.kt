@@ -91,8 +91,10 @@ object FormatUtils {
                         "$year-$month-$day"
                     }
                 }
-            } catch (_: Exception) {
-                // continue to next candidate
+            } catch (e: Exception) {
+                try {
+                    android.util.Log.w("FormatUtils", "Failed to parse build date for candidate: $candidate", e)
+                } catch (_: Throwable) {}
             }
         }
         return formatTimestamp(ota.publishedTime)

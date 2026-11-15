@@ -113,7 +113,10 @@ object OtaUtils {
             try {
                 val decimalVal = normalizedNvId.toInt(2)
                 "NV" + decimalVal.toString(16).uppercase()
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                try {
+                    android.util.Log.w("OtaUtils", "Failed to parse binary NV ID: $normalizedNvId", e)
+                } catch (_: Throwable) {}
                 normalizedNvId
             }
         } else {

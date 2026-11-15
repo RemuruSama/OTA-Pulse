@@ -252,7 +252,9 @@ class MainActivity : AppCompatActivity() {
     private fun dismissCurrentSetupDialog() {
         try {
             currentSetupDialog?.dismiss()
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "Error dismissing setup dialog", e)
+        }
         currentSetupDialog = null
     }
 
@@ -372,10 +374,13 @@ class MainActivity : AppCompatActivity() {
                         data = Uri.parse("package:$packageName")
                     }
                     startActivity(intent)
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to launch battery optimization request, trying settings fallback", e)
                     try {
                         startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-                    } catch (_: Exception) {}
+                    } catch (fallbackEx: Exception) {
+                        Log.w(TAG, "Failed to launch battery optimization settings fallback", fallbackEx)
+                    }
                 }
             }
             .setNegativeButton(R.string.later_action) { _, _ ->
@@ -390,7 +395,8 @@ class MainActivity : AppCompatActivity() {
                 data = "package:$packageName".toUri()
             }
             notificationSettingsLauncher.launch(intent)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to open app notification settings", e)
             Toast.makeText(this, getString(R.string.cannot_open_app_settings), Toast.LENGTH_SHORT).show()
             scheduleNextSetupStep { checkBatteryOptimization() }
         }

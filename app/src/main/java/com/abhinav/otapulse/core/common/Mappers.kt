@@ -35,7 +35,10 @@ fun NetworkComponent.toDomain(): OtaUpdate {
     // Extract just the path segment — strip query params that signed CDN URLs append
     val fileName = try {
         java.net.URL(url).path.substringAfterLast('/')
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        try {
+            android.util.Log.w("Mappers", "Failed to extract filename from URL path: $url", e)
+        } catch (_: Throwable) {}
         url.substringAfterLast('/').substringBefore('?')
     }
     return OtaUpdate(

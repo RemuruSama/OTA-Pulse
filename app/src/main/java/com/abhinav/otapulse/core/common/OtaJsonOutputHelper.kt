@@ -42,7 +42,7 @@ object OtaJsonOutputHelper {
     fun exportToDownloads(context: Context, otaUpdate: OtaUpdate, regionName: String? = null): Result<String> {
         val fileName = buildExportFileName(otaUpdate, regionName)
         return runCatching {
-            val targetFile = resolveJsonTargetFile(otaUpdate, fileName)
+            val targetFile = resolveJsonTargetFile(context, otaUpdate, fileName)
             targetFile.parentFile?.mkdirs()
             targetFile.bufferedWriter(Charsets.UTF_8).use { writer ->
                 writer.write(getJsonOutput(otaUpdate))
@@ -74,9 +74,11 @@ object OtaJsonOutputHelper {
         }
     }
 
-    private fun resolveJsonTargetFile(otaUpdate: OtaUpdate, fileName: String): File {
+    private fun resolveJsonTargetFile(context: Context, otaUpdate: OtaUpdate, fileName: String): File {
         val baseDir = File(
-            Environment.getExternalStorageDirectory(),
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: context.getExternalFilesDir(null)
+                ?: context.filesDir,
             Component.OTA_UPDATES_DIR
         )
         val jsonDir = File(baseDir, "JSON Output")

@@ -26,7 +26,9 @@ import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
+import com.google.gson.JsonSyntaxException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -65,7 +67,7 @@ class OkHttpDownloadEngine @Inject constructor(
     /** Limits simultaneous downloads to 3. */
     private val semaphore = Semaphore(3)
 
-    private val listeners = mutableListOf<DownloadListener>()
+    private val listeners = CopyOnWriteArrayList<DownloadListener>()
 
     private val ioScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val mainScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -86,11 +88,13 @@ class OkHttpDownloadEngine @Inject constructor(
         records.values.any { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED }
 
     fun addListener(listener: DownloadListener) {
-        synchronized(lock) { listeners.add(listener) }
+        if (!listeners.contains(listener)) {
+            listeners.add(listener)
+        }
     }
 
     fun removeListener(listener: DownloadListener) {
-        synchronized(lock) { listeners.remove(listener) }
+        listeners.remove(listener)
     }
 
     /**
@@ -364,7 +368,11 @@ class OkHttpDownloadEngine @Inject constructor(
                         streamToFile(id, raf, stream, seekOffset, totalBytes)
                     }
                 } finally {
-                    try { raf.close() } catch (_: Exception) {}
+                    try {
+                        raf.close()
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to close RandomAccessFile for download $id", e)
+                    }
                     conn.disconnect()
                 }
 
@@ -561,6 +569,9 @@ class OkHttpDownloadEngine @Inject constructor(
                 }
                 records[rec.id] = rec.copy(status = status)
             }
+        } catch (e: JsonSyntaxException) {
+            Log.e(TAG, "Persisted download records are corrupted, clearing invalid state", e)
+            prefs.edit().remove(KEY_RECORDS).apply()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load persisted download records", e)
         }
@@ -569,8 +580,15 @@ class OkHttpDownloadEngine @Inject constructor(
     // ── Dispatcher ────────────────────────────────────────────────────────────
 
     private fun dispatch(block: (DownloadListener) -> Unit) {
-        val snapshot = synchronized(lock) { listeners.toList() }
-        mainScope.launch { snapshot.forEach { block(it) } }
+        mainScope.launch {
+            for (listener in listeners) {
+                try {
+                    block(listener)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Exception in download listener callback", e)
+                }
+            }
+        }
     }
 
     // ── Result types ──────────────────────────────────────────────────────────

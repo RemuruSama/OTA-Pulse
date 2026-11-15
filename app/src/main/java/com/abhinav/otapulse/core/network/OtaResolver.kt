@@ -54,7 +54,8 @@ object OtaResolver {
                         redirectCount++
                         currentUrl = try {
                             URL(url, location).toString()
-                        } catch (_: Exception) {
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Failed to resolve redirect URL with base $url and location $location", e)
                             if (location.startsWith("/")) {
                                 val protocol = url.protocol
                                 val host = url.host

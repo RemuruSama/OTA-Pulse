@@ -169,13 +169,9 @@ class AddDeviceViewModel @Inject constructor(
                     deviceRepository.addCustomDevice(newDevice)
                 }
 
-                withContext(Dispatchers.Main) {
-                    _uiState.update { it.copy(isSaveSuccess = true) }
-                }
+                _uiState.update { it.copy(isSaveSuccess = true) }
             } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    _uiState.update { it.copy(errorMessage = "Failed to save device: ${e.message}") }
-                }
+                _uiState.update { it.copy(errorMessage = "Failed to save device: ${e.message}") }
             }
         }
     }

@@ -56,7 +56,6 @@ class DownloadManager @Inject constructor(
 
     // Thread-Safe Map for Rate Limiting to prevent SystemUI crashes
     private val lastProgressUpdateMap = ConcurrentHashMap<Int, Long>()
-    private val PROGRESS_UPDATE_DELAY_MS = 800L // Only update notification every 800ms
 
     // Speed Smoothing Map
     // Stores the calculated "smoothed" speed for each download ID to prevent visual jumping
@@ -68,8 +67,6 @@ class DownloadManager @Inject constructor(
 
     // Track automatic retry attempts per download to prevent infinite loops.
     private val autoRetryAttempts = ConcurrentHashMap<Int, AtomicInteger>()
-    private val MAX_AUTO_RETRY_ATTEMPTS = 3
-    private val AUTO_RETRY_BASE_DELAY_MS = 1_500L
 
     init {
         engine.addListener(this)
@@ -106,7 +103,9 @@ class DownloadManager @Inject constructor(
         resolvedInfo: OtaResolver.ResolvedUrlInfo?
     ): File {
         val baseDir = File(
-            Environment.getExternalStorageDirectory(),
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: context.getExternalFilesDir(null)
+                ?: context.filesDir,
             Component.OTA_UPDATES_DIR
         )
 
@@ -267,7 +266,9 @@ class DownloadManager @Inject constructor(
 
     private fun cleanupEmptyParentDirectories(file: File) {
         val baseDir = File(
-            Environment.getExternalStorageDirectory(),
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: context.getExternalFilesDir(null)
+                ?: context.filesDir,
             Component.OTA_UPDATES_DIR
         ).absoluteFile
 
@@ -583,6 +584,10 @@ class DownloadManager @Inject constructor(
 
     companion object {
         private const val TAG = "DownloadManager"
+
+        private const val PROGRESS_UPDATE_DELAY_MS = 800L // Only update notification every 800ms
+        private const val MAX_AUTO_RETRY_ATTEMPTS = 3
+        private const val AUTO_RETRY_BASE_DELAY_MS = 1_500L
 
         // Sentinel filenames that indicate an invalid or placeholder download name
         private const val INVALID_FILENAME_DOWNLOAD_CHECK = "downloadCheck"

@@ -94,7 +94,11 @@ class Request(
         responseContentKey = if (reqVersion == 2 && ruiVersion >= 2) "body" else "params"
         try {
             android.util.Log.d("RequestDebug", "Prepared Request -> url: $url, model: $model, firmwareVersion: $firmwareVersion, region: $region, ruiVersion: $ruiVersion, nvId: $nvId, nvCarrier: ${properties["nvCarrier"]}, reqMode: ${properties["reqMode"]}, otaPrefix: ${properties["otaPrefix"]}")
-        } catch (_: Throwable) {}
+        } catch (e: Exception) {
+            try {
+                android.util.Log.w("Request", "Failed to output request debug log", e)
+            } catch (_: Throwable) {}
+        }
     }
 
     private fun resolveNvCarrier(nvId: String, region: Int): String {

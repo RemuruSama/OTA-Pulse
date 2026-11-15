@@ -1,6 +1,7 @@
 package com.abhinav.otapulse.app
 
 import android.app.Application
+import android.content.pm.PackageManager
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.abhinav.otapulse.core.worker.SoftwareUpdateScheduler
@@ -31,7 +32,9 @@ class OtaPulseApplication : Application(), Configuration.Provider {
                 } else {
                     false
                 }
-            } catch (_: Throwable) {
+            } catch (_: PackageManager.NameNotFoundException) {
+                false
+            } catch (_: Exception) {
                 false
             }
         }

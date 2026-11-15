@@ -17,6 +17,7 @@
 package com.abhinav.otapulse.app
 
 import android.content.Context
+import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -131,6 +132,8 @@ import com.abhinav.otapulse.navigation.Screen
 import com.abhinav.otapulse.navigation.otaPulseBottomNavItems
 import kotlinx.coroutines.flow.Flow
 
+private const val TAG = "OtaPulseApp"
+
 @Composable
 fun OtaPulseApp(
     themePreferences: ThemePreferences,
@@ -192,7 +195,9 @@ fun OtaPulseApp(
                     }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to fetch what's new changelog", e)
+        }
 
         val prefs = context.getSharedPreferences("support_dialog_prefs", Context.MODE_PRIVATE)
         val lastShown = prefs.getLong("last_shown_time", 0L)
