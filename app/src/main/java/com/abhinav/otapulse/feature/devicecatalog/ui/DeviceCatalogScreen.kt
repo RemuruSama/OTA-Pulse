@@ -147,8 +147,10 @@ fun DeviceCatalogScreen(
     val view = LocalView.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     var showSearchInput by rememberSaveable { mutableStateOf(false) }
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
+        canScroll = { !showSearchInput }
+    )
     var watchlistPromptDevice by remember { mutableStateOf<Device?>(null) }
     val searchFocusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
@@ -182,6 +184,10 @@ fun DeviceCatalogScreen(
 
     LaunchedEffect(showSearchInput) {
         if (showSearchInput) {
+            if (scrollBehavior.state.heightOffset < 0f) {
+                scrollBehavior.state.heightOffset = 0f
+                scrollBehavior.state.contentOffset = 0f
+            }
             kotlinx.coroutines.delay(100)
             try {
                 searchFocusRequester.requestFocus()
