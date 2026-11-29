@@ -289,16 +289,7 @@ After the upgrade is complete, click Restart. Update successful!
 
             // 3. Lead Architect Spotlight Card (Clean Single Row)
             StaggeredItem(visible = showSections, index = 2) {
-                MinimalCreatorCard(
-                    onClick = {
-                        view.haptic(HapticType.CLICK)
-                        try {
-                            context.openInAppBrowser("https://t.me/CodeSenseiX")
-                        } catch (e: Exception) {
-                            Toast.makeText(context, context.getString(R.string.about_err_telegram), Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                )
+                MinimalCreatorCard()
             }
 
             // 4. Support & Funding Card (Minimalist Rows)
@@ -656,17 +647,8 @@ private fun MinimalBentoCard(
 }
 
 @Composable
-private fun MinimalCreatorCard(onClick: () -> Unit) {
+private fun MinimalCreatorCard() {
     val infiniteTransition = rememberInfiniteTransition(label = "creator_card_anim")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.05f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_scale"
-    )
 
     val rotation by infiniteTransition.animateFloat(
         initialValue = -2f,
@@ -681,8 +663,7 @@ private fun MinimalCreatorCard(onClick: () -> Unit) {
     val isHolo = OtaPulseTheme.holographicConfig.isEnabled
 
     OtaCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onClick
+        modifier = Modifier.fillMaxWidth()
     ) {
         Box {
             if (isHolo) {
@@ -744,24 +725,6 @@ private fun MinimalCreatorCard(onClick: () -> Unit) {
                         text = "Lead Architect & Developer",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = pulseScale
-                        scaleY = pulseScale
-                    }
-                ) {
-                    Text(
-                        text = "Chat",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                     )
                 }
             }
