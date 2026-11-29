@@ -90,6 +90,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -101,6 +102,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
@@ -127,6 +130,8 @@ import com.abhinav.otapulse.core.ui.components.OtaPrimaryButton
 import com.abhinav.otapulse.core.ui.components.OtaTextField
 import com.abhinav.otapulse.core.ui.components.OtaTonalButton
 import com.abhinav.otapulse.core.ui.components.StaggeredItem
+import com.abhinav.otapulse.core.ui.components.scrollToRespectingMotion
+import com.abhinav.otapulse.core.ui.theme.LocalReduceMotion
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 import com.abhinav.otapulse.core.ui.theme.ThemeMode
 import com.abhinav.otapulse.feature.browser.InAppBrowserActivity
@@ -204,8 +209,32 @@ fun HomeUpdateContent(
     val focusManager = LocalFocusManager.current
     val haptic = rememberHaptic()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scrollState = rememberScrollState()
+    val reduceMotion = LocalReduceMotion.current
+    var resultsOffsetY by remember { mutableIntStateOf(0) }
+    var previousLoading by remember { mutableStateOf(uiState.isLoading) }
+    var previousResults by remember { mutableStateOf(uiState.multiResults) }
+    var previousError by remember { mutableStateOf(uiState.error) }
     var showSections by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { showSections = true }
+
+    LaunchedEffect(uiState.isLoading, uiState.multiResults, uiState.error) {
+        val startedLoading = uiState.isLoading && !previousLoading
+        val resultsUpdated = !uiState.isLoading &&
+            !uiState.multiResults.isNullOrEmpty() &&
+            uiState.multiResults != previousResults
+        val errorArrived = !uiState.isLoading &&
+            uiState.error != null &&
+            uiState.error != previousError
+
+        previousLoading = uiState.isLoading
+        previousResults = uiState.multiResults
+        previousError = uiState.error
+
+        if ((startedLoading || resultsUpdated || errorArrived) && resultsOffsetY > 0) {
+            scrollState.scrollToRespectingMotion(resultsOffsetY, reduceMotion)
+        }
+    }
 
     if (showSections) {
         LaunchedEffect(uiState.userMessage) {
@@ -258,7 +287,7 @@ fun HomeUpdateContent(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
@@ -586,6 +615,14 @@ fun HomeUpdateContent(
                         compact = false
                     )
                 }
+
+                Spacer(
+                    modifier = Modifier
+                        .height(0.dp)
+                        .onGloballyPositioned { coordinates ->
+                            resultsOffsetY = coordinates.positionInParent().y.toInt()
+                        }
+                )
 
                 // LOADING & ERROR STATES
                 if (uiState.isLoading) {

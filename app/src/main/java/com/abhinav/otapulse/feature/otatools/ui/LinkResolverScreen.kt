@@ -73,6 +73,8 @@ import com.abhinav.otapulse.core.ui.components.OtaPrimaryButton
 import com.abhinav.otapulse.core.ui.components.OtaTextField
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
 import com.abhinav.otapulse.core.ui.components.StaggeredItem
+import com.abhinav.otapulse.core.ui.components.scrollToItemRespectingMotion
+import com.abhinav.otapulse.core.ui.theme.LocalReduceMotion
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,9 +88,26 @@ fun LinkResolverScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val listState = rememberLazyListState()
+    val reduceMotion = LocalReduceMotion.current
     var showSections by rememberSaveable { mutableStateOf(false) }
+    var previousLoading by remember { mutableStateOf(uiState.isLoading) }
+    var previousResult by remember { mutableStateOf(uiState.resolverResult) }
 
     LaunchedEffect(Unit) { showSections = true }
+
+    LaunchedEffect(uiState.isLoading, uiState.resolverResult) {
+        val startedLoading = uiState.isLoading && !previousLoading
+        val resultArrived = !uiState.isLoading &&
+            uiState.resolverResult != null &&
+            uiState.resolverResult != previousResult
+
+        previousLoading = uiState.isLoading
+        previousResult = uiState.resolverResult
+
+        if (startedLoading || resultArrived) {
+            listState.scrollToItemRespectingMotion(2, reduceMotion)
+        }
+    }
 
     var inputUrl by rememberSaveable { mutableStateOf("") }
 

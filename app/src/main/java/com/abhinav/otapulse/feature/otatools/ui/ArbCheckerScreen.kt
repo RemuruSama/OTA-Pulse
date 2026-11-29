@@ -89,6 +89,8 @@ import com.abhinav.otapulse.core.ui.components.OtaPrimaryButton
 import com.abhinav.otapulse.core.ui.components.OtaTextField
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
 import com.abhinav.otapulse.core.ui.components.StaggeredItem
+import com.abhinav.otapulse.core.ui.components.scrollToItemRespectingMotion
+import com.abhinav.otapulse.core.ui.theme.LocalReduceMotion
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -103,9 +105,28 @@ fun ArbCheckerScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val listState = rememberLazyListState()
+    val reduceMotion = LocalReduceMotion.current
     var showSections by rememberSaveable { mutableStateOf(false) }
+    var previousResult by remember { mutableStateOf(uiState.arbCheckResult) }
+    var previousNotFound by remember { mutableStateOf(uiState.arbCheckNotFound) }
 
     LaunchedEffect(Unit) { showSections = true }
+
+    LaunchedEffect(uiState.isCheckingArb, uiState.arbCheckResult, uiState.arbCheckNotFound) {
+        val resultArrived = !uiState.isCheckingArb &&
+            uiState.arbCheckResult != null &&
+            uiState.arbCheckResult != previousResult
+        val notFoundArrived = !uiState.isCheckingArb &&
+            uiState.arbCheckNotFound != null &&
+            uiState.arbCheckNotFound != previousNotFound
+
+        previousResult = uiState.arbCheckResult
+        previousNotFound = uiState.arbCheckNotFound
+
+        if (resultArrived || notFoundArrived) {
+            listState.scrollToItemRespectingMotion(3, reduceMotion)
+        }
+    }
 
     LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { msg ->

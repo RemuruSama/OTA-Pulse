@@ -128,6 +128,7 @@ import com.abhinav.otapulse.core.common.OtaCardData
 import com.abhinav.otapulse.core.common.OtaShareHelper
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
 import com.abhinav.otapulse.core.ui.components.StaggeredItem
+import com.abhinav.otapulse.core.ui.components.scrollToItemRespectingMotion
 import com.abhinav.otapulse.feature.browser.InAppBrowserActivity
 import com.abhinav.otapulse.feature.devicecatalog.ui.OtaDetailsSheet
 import com.abhinav.otapulse.feature.devices.ui.DevicesViewModel
@@ -153,11 +154,13 @@ fun HistoryScreen(
     val devicesUiState by devicesViewModel.uiState.collectAsState()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val listState = rememberLazyListState()
+    val reduceMotion = com.abhinav.otapulse.core.ui.theme.LocalReduceMotion.current
 
     var showSections by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { showSections = true }
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var previousSearchQuery by remember { mutableStateOf(searchQuery) }
     var showClearDialog by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -171,9 +174,15 @@ fun HistoryScreen(
     }
 
     LaunchedEffect(searchQuery) {
-        if (scrollBehavior.state.heightOffset < 0f) {
-            scrollBehavior.state.heightOffset = 0f
-            scrollBehavior.state.contentOffset = 0f
+        if (searchQuery != previousSearchQuery) {
+            previousSearchQuery = searchQuery
+            if (scrollBehavior.state.heightOffset < 0f) {
+                scrollBehavior.state.heightOffset = 0f
+                scrollBehavior.state.contentOffset = 0f
+            }
+            if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                listState.scrollToItemRespectingMotion(0, reduceMotion)
+            }
         }
     }
 

@@ -17,6 +17,7 @@
 package com.abhinav.otapulse.core.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -24,7 +25,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.abhinav.otapulse.core.ui.theme.LocalReduceMotion
@@ -113,6 +117,47 @@ fun StaggeredSection(
         )
     ) {
         content()
+    }
+}
+
+private const val SMOOTH_SCROLL_DURATION_MS = 550
+
+/**
+ * Smoothly scrolls a [LazyListState] to [index], skipping animation when [reduceMotion] is enabled.
+ */
+suspend fun LazyListState.scrollToItemRespectingMotion(index: Int, reduceMotion: Boolean) {
+    if (reduceMotion) {
+        scrollToItem(index)
+        return
+    }
+    val visibleItem = layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+    if (visibleItem != null) {
+        animateScrollBy(
+            value = visibleItem.offset.toFloat(),
+            animationSpec = tween(
+                durationMillis = SMOOTH_SCROLL_DURATION_MS,
+                easing = FastOutSlowInEasing
+            )
+        )
+    } else {
+        animateScrollToItem(index)
+    }
+}
+
+/**
+ * Smoothly scrolls a [ScrollState] to [value], skipping animation when [reduceMotion] is enabled.
+ */
+suspend fun ScrollState.scrollToRespectingMotion(value: Int, reduceMotion: Boolean) {
+    if (reduceMotion) {
+        scrollTo(value)
+    } else {
+        animateScrollTo(
+            value = value,
+            animationSpec = tween(
+                durationMillis = SMOOTH_SCROLL_DURATION_MS,
+                easing = FastOutSlowInEasing
+            )
+        )
     }
 }
 

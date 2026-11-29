@@ -125,6 +125,7 @@ import com.abhinav.otapulse.core.ui.components.OtaOutlinedButton
 import com.abhinav.otapulse.core.ui.components.stackItemAppearance
 import com.abhinav.otapulse.core.ui.components.OtaPrimaryButton
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
+import com.abhinav.otapulse.core.ui.components.scrollToItemRespectingMotion
 import com.abhinav.otapulse.core.ui.theme.OtaPulseMotion
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 import com.abhinav.otapulse.feature.browser.InAppBrowserActivity
@@ -151,8 +152,24 @@ fun DeviceCatalogScreen(
     var watchlistPromptDevice by remember { mutableStateOf<Device?>(null) }
     val searchFocusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
+    val reduceMotion = com.abhinav.otapulse.core.ui.theme.LocalReduceMotion.current
+    var previousSearchFilter by remember { mutableStateOf(uiState.selectedBrand to uiState.searchQuery) }
     val sessionKey = remember(uiState.selectedBrand, uiState.searchQuery) {
         "${uiState.selectedBrand}_${uiState.searchQuery}"
+    }
+
+    LaunchedEffect(uiState.selectedBrand, uiState.searchQuery) {
+        val current = uiState.selectedBrand to uiState.searchQuery
+        if (current != previousSearchFilter) {
+            previousSearchFilter = current
+            if (scrollBehavior.state.heightOffset < 0f) {
+                scrollBehavior.state.heightOffset = 0f
+                scrollBehavior.state.contentOffset = 0f
+            }
+            if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                listState.scrollToItemRespectingMotion(0, reduceMotion)
+            }
+        }
     }
 
     BackHandler(enabled = showSearchInput) {

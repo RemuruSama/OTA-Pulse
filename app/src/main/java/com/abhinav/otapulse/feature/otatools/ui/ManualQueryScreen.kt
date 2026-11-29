@@ -114,6 +114,8 @@ import com.abhinav.otapulse.core.ui.components.OtaTextField
 import com.abhinav.otapulse.core.ui.components.OtaTonalButton
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
 import com.abhinav.otapulse.core.ui.components.StaggeredItem
+import com.abhinav.otapulse.core.ui.components.scrollToItemRespectingMotion
+import com.abhinav.otapulse.core.ui.theme.LocalReduceMotion
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 import com.abhinav.otapulse.feature.browser.InAppBrowserActivity
 import com.abhinav.otapulse.feature.devicecatalog.ui.OtaDetailsSheet
@@ -132,9 +134,31 @@ fun ManualQueryScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val listState = rememberLazyListState()
+    val reduceMotion = LocalReduceMotion.current
     var showSections by rememberSaveable { mutableStateOf(false) }
+    var previousLoading by remember { mutableStateOf(uiState.isLoading) }
+    var previousMultiResults by remember { mutableStateOf(uiState.multiResults) }
+    var previousResult by remember { mutableStateOf(uiState.result) }
 
     LaunchedEffect(Unit) { showSections = true }
+
+    LaunchedEffect(uiState.isLoading, uiState.multiResults, uiState.result) {
+        val startedLoading = uiState.isLoading && !previousLoading
+        val multiUpdated = !uiState.isLoading &&
+            !uiState.multiResults.isNullOrEmpty() &&
+            uiState.multiResults != previousMultiResults
+        val singleUpdated = !uiState.isLoading &&
+            uiState.result != null &&
+            uiState.result != previousResult
+
+        previousLoading = uiState.isLoading
+        previousMultiResults = uiState.multiResults
+        previousResult = uiState.result
+
+        if (startedLoading || multiUpdated || singleUpdated) {
+            listState.scrollToItemRespectingMotion(5, reduceMotion)
+        }
+    }
 
     // Form inputs
     var productModel by rememberSaveable { mutableStateOf("") }
