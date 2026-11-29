@@ -135,39 +135,6 @@ We welcome contributions! Please review the guidelines below:
   ./gradlew test
   ```
 
-## Release Verification & Security Integrity
-
-To verify the integrity and authenticity of the official release APK before installing, verify the SHA-256 checksum and cryptographic certificate fingerprint against the official build records:
-
-### Cryptographic Fingerprints (`app-release.apk`)
-
-| Metric | Verification Value |
-| :--- | :--- |
-| **Release Artifact** | `app-release.apk` (v6.0.0, Build 35) |
-| **APK SHA-256 Hash** | `55b82d448b2c41cde4d6db219b52eb84e0363a754afa645aa20054793d706abc` |
-| **Signing Scheme** | Android APK Signature Scheme v3 (Verified) |
-| **Certificate Owner (DN)** | `C=IN, ST=Uttar Pradesh, L=Fatehpur, O=OTA Pulse, OU=OTA Pulse, CN=Abhinav Verma` |
-| **Certificate SHA-256 Fingerprint** | `09:83:C0:65:32:2F:5C:6E:67:36:39:DA:81:E9:75:F0:27:5C:FC:40:00:AA:45:C9:55:F5:12:11:80:F6:4E:1A` |
-| **Certificate SHA-1 Fingerprint** | `BF:35:E1:7F:E7:FF:85:1C:B5:49:20:71:57:C4:51:0A:48:A5:37:49` |
-| **Keystore Type** | Official Production Keystore (Non-Debug) |
-
-### Verification Instructions
-
-Verify the APK hash in your terminal:
-```bash
-# Linux / macOS
-sha256sum app-release.apk
-
-# Windows PowerShell
-Get-FileHash app-release.apk -Algorithm SHA256
-```
-
-Verify signature scheme and signing certificate authenticity using Android SDK's `apksigner`:
-```bash
-apksigner verify --verbose --print-certs app-release.apk
-```
-Ensure the certificate SHA-256 matches `0983c065322f5c6e673639da81e975f0275cfc4000aa45c955f5121180f64e1a` and that `Verified using v3 scheme: true` is reported.
-
 ## Credits
 
 - [R0rt1z2/realme-ota](https://github.com/R0rt1z2/realme-ota) for foundational BBK protocol research
