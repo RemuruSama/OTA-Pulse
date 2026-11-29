@@ -105,17 +105,9 @@ fun AppUpdateScreen(
     val scope = rememberCoroutineScope()
     val okHttpClient = remember { OkHttpClient() }
 
-    // Decode arguments that were URL encoded in Screen.kt
-    val decodedUrl = remember(urlArg) {
-        try { URLDecoder.decode(urlArg, "UTF-8") } catch (e: Exception) { urlArg }
-    }
-    val decodedChangelog = remember(changelogArg) {
-        try { URLDecoder.decode(changelogArg, "UTF-8") } catch (e: Exception) { changelogArg }
-    }
-
     var version by remember { mutableStateOf(versionArg) }
-    var url by remember { mutableStateOf(decodedUrl) }
-    var changelog by remember { mutableStateOf(decodedChangelog) }
+    var url by remember { mutableStateOf(urlArg) }
+    var changelog by remember { mutableStateOf(changelogArg) }
 
     var isChecking by remember { mutableStateOf(false) }
     var isDownloading by remember { mutableStateOf(false) }
@@ -404,10 +396,24 @@ fun AppUpdateScreen(
                                 icon = Icons.Rounded.Download,
                                 onClick = {
                                     view.haptic(HapticType.CLICK)
+                                    if (!com.abhinav.otapulse.core.network.AppUpdateSecurity.isTrustedUpdateUrl(url)) {
+                                        downloadError = "Untrusted update download URL"
+                                        return@OtaPrimaryButton
+                                    }
+                                    val downloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                                    if (downloadsDir == null) {
+                                        downloadError = "Downloads directory unavailable"
+                                        return@OtaPrimaryButton
+                                    }
+                                    val fileName = com.abhinav.otapulse.core.network.AppUpdateSecurity.sanitizeApkFileName(version)
+                                    val targetFile = File(downloadsDir, fileName)
+                                    if (!targetFile.canonicalPath.startsWith(downloadsDir.canonicalPath + File.separator)) {
+                                        downloadError = "Invalid download target path"
+                                        return@OtaPrimaryButton
+                                    }
+
                                     isDownloading = true
                                     downloadError = null
-                                    val fileName = "otapulse_update_$version.apk"
-                                    val targetFile = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName)
 
                                     scope.launch {
                                         AppUpdateDownloader.downloadApk(url, targetFile, okHttpClient)
@@ -444,6 +450,12 @@ fun AppUpdateScreen(
 
 private fun installApk(context: Context, apkFile: File) {
     try {
+        if (!com.abhinav.otapulse.core.network.AppUpdateSecurity.verifyApkSignature(context, apkFile)) {
+            Log.e("AppUpdateScreen", "APK signature verification failed; deleting ${apkFile.name}")
+            apkFile.delete()
+            Toast.makeText(context, context.getString(R.string.app_update_err_install), Toast.LENGTH_LONG).show()
+            return
+        }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")

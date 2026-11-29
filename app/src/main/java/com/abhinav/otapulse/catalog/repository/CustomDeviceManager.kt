@@ -18,13 +18,15 @@ class CustomDeviceManager @Inject constructor(
     private val gson: Gson
 ) {
     private val KEY_CUSTOM_DEVICES = "custom_devices"
+    private val lock = Any()
 
-    fun getCustomDevices(): List<PredefinedDevice> {
+    fun getCustomDevices(): List<PredefinedDevice> = synchronized(lock) {
         val json = getCustomDevicesAsJson()
-        return if (json.isNotEmpty()) {
+        if (json.isNotEmpty()) {
             try {
                 parseDevices(json).devices
             } catch (e: Exception) {
+                android.util.Log.e("CustomDeviceManager", "Failed to parse custom devices JSON", e)
                 emptyList()
             }
         } else {
@@ -35,11 +37,11 @@ class CustomDeviceManager @Inject constructor(
     /**
      * Returns the raw JSON string of custom devices for exporting.
      */
-    fun getCustomDevicesAsJson(): String {
-        return sharedPreferences.getString(KEY_CUSTOM_DEVICES, "") ?: ""
+    fun getCustomDevicesAsJson(): String = synchronized(lock) {
+        sharedPreferences.getString(KEY_CUSTOM_DEVICES, "") ?: ""
     }
 
-    fun addDevice(device: PredefinedDevice) {
+    fun addDevice(device: PredefinedDevice) = synchronized(lock) {
         val currentDevices = getCustomDevices().toMutableList()
         // Add the isCustom flag when adding a new device
         if (!currentDevices.any { it.name.equals(device.name, ignoreCase = true) }) {
@@ -49,7 +51,7 @@ class CustomDeviceManager @Inject constructor(
         sharedPreferences.edit().putString(KEY_CUSTOM_DEVICES, json).apply()
     }
 
-    fun updateDevice(oldName: String, newDevice: PredefinedDevice) {
+    fun updateDevice(oldName: String, newDevice: PredefinedDevice) = synchronized(lock) {
         val currentDevices = getCustomDevices().toMutableList()
         val index = currentDevices.indexOfFirst { it.name.equals(oldName, ignoreCase = true) }
         if (index != -1) {
@@ -59,7 +61,7 @@ class CustomDeviceManager @Inject constructor(
         }
     }
 
-    fun deleteDevice(deviceName: String) {
+    fun deleteDevice(deviceName: String) = synchronized(lock) {
         val currentDevices = getCustomDevices().toMutableList()
         currentDevices.removeAll { it.name.equals(deviceName, ignoreCase = true) }
         val json = gson.toJson(currentDevices)
@@ -70,8 +72,8 @@ class CustomDeviceManager @Inject constructor(
      * Overwrites the current list of custom devices with data from a JSON string.
      * Returns true if successful, false otherwise.
      */
-    fun overwriteDevicesFromJson(json: String): CustomDeviceImportResult {
-        return try {
+    fun overwriteDevicesFromJson(json: String): CustomDeviceImportResult = synchronized(lock) {
+        try {
             val parseResult = parseDevices(json)
             sharedPreferences.edit()
                 .putString(KEY_CUSTOM_DEVICES, gson.toJson(parseResult.devices))

@@ -54,7 +54,11 @@ class AppUpdateRepositoryImpl @Inject constructor(
                         val apkAsset = selectApkAsset(assets)
                         if (apkAsset != null) {
                             val downloadUrl = apkAsset.get("browser_download_url").asString
-                            val body = json.get("body").asString
+                            if (!com.abhinav.otapulse.core.network.AppUpdateSecurity.isTrustedUpdateUrl(downloadUrl)) {
+                                Log.e(TAG, "Rejected untrusted update URL: $downloadUrl")
+                                return@withContext checkForUpdateFallback(currentVersion)
+                            }
+                            val body = json.get("body")?.asString ?: ""
                             val updateInfo = AppUpdateInfo(latestTag, downloadUrl, body)
                             return@withContext Result.success(updateInfo)
                         } else {
@@ -93,7 +97,9 @@ class AppUpdateRepositoryImpl @Inject constructor(
                                 client.newCall(assetsReq).execute().use { assetsResp ->
                                     val html = assetsResp.body.string()
                                     val match = Regex("""href="([^"]+\.apk)"""", RegexOption.IGNORE_CASE).find(html)
-                                    match?.groupValues?.get(1)?.let { if (it.startsWith("/")) "https://github.com$it" else it }
+                                    match?.groupValues?.get(1)
+                                        ?.let { if (it.startsWith("/")) "https://github.com$it" else it }
+                                        ?.takeIf { com.abhinav.otapulse.core.network.AppUpdateSecurity.isTrustedUpdateUrl(it) }
                                 }
                             }.getOrNull() ?: "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/$tag/otapulse_update_$cleanLatest.apk"
 

@@ -55,6 +55,13 @@ class PayloadManifest(
         val manifestSize = buf.getLong(12)
         val sigSize      = buf.getInt(20)
 
+        require(manifestSize in 1L..16L * 1024 * 1024) {
+            "Invalid payload manifest size: $manifestSize"
+        }
+        require(sigSize >= 0) {
+            "Invalid payload signature size: $sigSize"
+        }
+
         val blobOffset = payloadDataOffset + FIXED_HEADER_SIZE + manifestSize + sigSize
 
         return PayloadHeader(version, manifestSize, sigSize, blobOffset)

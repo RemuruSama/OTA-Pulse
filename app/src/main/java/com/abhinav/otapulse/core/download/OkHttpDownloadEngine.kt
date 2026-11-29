@@ -12,8 +12,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
@@ -55,6 +59,7 @@ class OkHttpDownloadEngine @Inject constructor(
 
     /** Guards concurrent access to [records]. */
     private val lock = Any()
+    private val persistMutex = Mutex()
 
     /** In-memory store; source-of-truth is always synced to prefs. */
     private val records = ConcurrentHashMap<Int, DownloadRecord>()
@@ -188,13 +193,15 @@ class OkHttpDownloadEngine @Inject constructor(
     // ── Worker ────────────────────────────────────────────────────────────────
 
     private fun startWorker(id: Int) {
+        val previousJob = activeJobs[id]
         val job = ioScope.launch {
+            previousJob?.cancelAndJoin()
             semaphore.withPermit {
                 runDownload(id)
             }
         }
         activeJobs[id] = job
-        job.invokeOnCompletion { activeJobs.remove(id) }
+        job.invokeOnCompletion { activeJobs.remove(id, job) }
     }
 
     private suspend fun runDownload(id: Int) {
@@ -443,6 +450,7 @@ class OkHttpDownloadEngine @Inject constructor(
             while (currentCoroutineContext().isActive) {
                 if (pauseRequested[id] == true) return DownloadResult.Paused
                 val read = input.read(buffer)
+                if (pauseRequested[id] == true) return DownloadResult.Paused
                 if (read == -1) break
                 raf.write(buffer, 0, read)
                 written += read
@@ -493,6 +501,9 @@ class OkHttpDownloadEngine @Inject constructor(
                     dispatch { it.onProgress(updatedRec, eta, speedBytesPerSec) }
                 }
             }
+
+            currentCoroutineContext().ensureActive()
+            if (pauseRequested[id] == true) return DownloadResult.Paused
 
             val finalProgress = if (totalBytes > 0)
                 ((written.toDouble() / totalBytes) * 100).toInt().coerceIn(0, 100)
@@ -550,6 +561,8 @@ class OkHttpDownloadEngine @Inject constructor(
             withContext(Dispatchers.IO) {
                 OtaResolver.resolveUrl(downloadUrl).url
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "[$id] URL refresh failed: ${e.message}")
             null
@@ -571,18 +584,20 @@ class OkHttpDownloadEngine @Inject constructor(
 
     private fun persistRecords() {
         ioScope.launch {
-            try {
-                val snapshot = synchronized(lock) { records.values.toList() }
-                // Persist ALL records so in-progress downloads survive process death.
-                // On reload, DOWNLOADING/QUEUED/ADDED → PAUSED so the user can resume.
-                val toSave = snapshot.map { record ->
-                    // Store current byte offset so resume works correctly.
-                    val diskBytes = File(record.file).takeIf { it.exists() }?.length() ?: record.downloaded
-                    record.copy(downloaded = diskBytes)
+            persistMutex.withLock {
+                try {
+                    val snapshot = synchronized(lock) { records.values.toList() }
+                    // Persist ALL records so in-progress downloads survive process death.
+                    // On reload, DOWNLOADING/QUEUED/ADDED → PAUSED so the user can resume.
+                    val toSave = snapshot.map { record ->
+                        // Store current byte offset so resume works correctly.
+                        val diskBytes = File(record.file).takeIf { it.exists() }?.length() ?: record.downloaded
+                        record.copy(downloaded = diskBytes)
+                    }
+                    prefs.edit().putString(KEY_RECORDS, gson.toJson(toSave)).apply()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to persist download records", e)
                 }
-                prefs.edit().putString(KEY_RECORDS, gson.toJson(toSave)).apply()
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to persist download records", e)
             }
         }
     }

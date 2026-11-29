@@ -222,6 +222,8 @@ internal class LocalZipParser(
             val fileNameLen       = buf.getShort(pos + 28).toInt() and 0xFFFF
             val extraLen          = buf.getShort(pos + 30).toInt() and 0xFFFF
             val commentLen        = buf.getShort(pos + 32).toInt() and 0xFFFF
+            val recordLen         = 46 + fileNameLen + extraLen + commentLen
+            if (recordLen < 46 || pos + recordLen > cd.size) break
             var localOffset       = buf.getInt(pos + 42).toUInt().toLong()
             val entryName         = String(cd, pos + 46, fileNameLen, Charsets.UTF_8)
 

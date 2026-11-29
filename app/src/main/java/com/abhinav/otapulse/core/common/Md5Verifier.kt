@@ -58,6 +58,8 @@ object Md5Verifier {
                 Log.w(TAG, "MD5 mismatch for ${file.name}: expected=$expectedMd5, computed=$computedMd5")
                 VerificationResult.FAILED
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Error during MD5 verification for ${file.name}", e)
             VerificationResult.ERROR

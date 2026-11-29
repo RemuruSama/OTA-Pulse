@@ -71,12 +71,36 @@ class RangeHttpClient(
                     }
                 }
 
+                if (code in 400..499 && code != 429) {
+                    throw java.io.IOException("HTTP $code Client Error: ${conn.responseMessage}")
+                }
                 if (code != 206) {
                     error("Expected HTTP 206 Partial Content, got $code. Msg: ${conn.responseMessage}")
                 }
-                
-                return conn.inputStream.readBytes()
+
+                val expectedLen = (end - start + 1).coerceAtLeast(1L)
+                val maxAllowed = minOf(expectedLen, 64L * 1024 * 1024)
+                val out = java.io.ByteArrayOutputStream(minOf(maxAllowed, 65536L).toInt())
+                val buf = ByteArray(16384)
+                var total = 0L
+                conn.inputStream.use { input ->
+                    while (true) {
+                        val r = input.read(buf)
+                        if (r == -1) break
+                        if (total + r > maxAllowed) {
+                            throw java.io.IOException("Range response exceeded maximum allowed size ($maxAllowed bytes)")
+                        }
+                        out.write(buf, 0, r)
+                        total += r
+                    }
+                }
+                return out.toByteArray()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
+                if (e is java.io.IOException && e.message?.startsWith("HTTP 4") == true) {
+                    throw e
+                }
                 lastException = e
                 if (attempt < maxRetries) {
                     delay(delay)

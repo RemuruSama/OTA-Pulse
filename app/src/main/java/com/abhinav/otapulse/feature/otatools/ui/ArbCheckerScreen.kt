@@ -1,5 +1,7 @@
 package com.abhinav.otapulse.feature.otatools.ui
 
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -100,7 +102,7 @@ fun ArbCheckerScreen(
     modifier: Modifier = Modifier,
     viewModel: OtaToolsViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val context = LocalContext.current
     val view = LocalView.current
@@ -630,6 +632,7 @@ private fun ArbResultCard(
                     Text(
                         text = if (isSafe) {
                             "This package has an ARB index of 0. The bootloader fuse is not incremented, making it safe to flash, downgrade, or cross-switch regions without anti-rollback bricking risk."
+
                         } else {
                             "This firmware enforces ARB fuse index ${result.arbInfo.arbIndex}. Downgrading to a firmware with an ARB index lower than ${result.arbInfo.arbIndex} may cause a permanent hard-brick (Qualcomm CrashDump / 9008 EDL mode)."
                         },
@@ -689,6 +692,7 @@ private fun ArbResultCard(
             }
 
             // ── 4. Analyzed Source Package Card ────────────────────────
+
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                 shape = RoundedCornerShape(12.dp),
@@ -1053,6 +1057,7 @@ private fun ArbNotFoundCard(
             }
 
             // ── 4. Analyzed Package Source ─────────────────────────────
+
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                 shape = RoundedCornerShape(10.dp),

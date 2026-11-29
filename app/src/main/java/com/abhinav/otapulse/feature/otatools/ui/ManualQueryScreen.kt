@@ -1,5 +1,7 @@
 package com.abhinav.otapulse.feature.otatools.ui
 
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -129,7 +131,7 @@ fun ManualQueryScreen(
     modifier: Modifier = Modifier,
     viewModel: OtaToolsViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val context = LocalContext.current
     val view = LocalView.current
@@ -984,7 +986,7 @@ private fun QueryOtaResultCard(
     val context = LocalContext.current
     val view = LocalView.current
     val clipboardManager = LocalClipboardManager.current
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     val rawTitle = ota.versionName ?: ota.realVersionName ?: ota.realOtaVersion ?: "OTA Update"
     val buildTitle = rawTitle.substringBefore(" [").trim()

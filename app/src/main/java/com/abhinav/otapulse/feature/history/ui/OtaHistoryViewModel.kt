@@ -125,6 +125,42 @@ class OtaHistoryViewModel @Inject constructor(
         }
     }
 
+    fun importFromUri(contentResolver: android.content.ContentResolver, uri: android.net.Uri) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    val json = stream.bufferedReader().use { it.readText() }
+                    val type = object : com.google.gson.reflect.TypeToken<List<OtaHistoryEntry>>() {}.type
+                    com.google.gson.Gson().fromJson<List<OtaHistoryEntry>>(json, type) ?: emptyList()
+                } ?: emptyList()
+            }.onSuccess { list ->
+                if (list.isNotEmpty()) {
+                    list.forEach { repository.logOtaUpdate(it) }
+                    _userMessage.value = "Imported ${list.size} history records"
+                } else {
+                    _userMessage.value = "No records found in file"
+                }
+            }.onFailure {
+                _userMessage.value = "Failed to import history"
+            }
+        }
+    }
+
+    fun exportToUri(contentResolver: android.content.ContentResolver, uri: android.net.Uri, entries: List<OtaHistoryEntry>) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val json = com.google.gson.Gson().toJson(entries)
+                contentResolver.openOutputStream(uri)?.use { stream ->
+                    stream.write(json.toByteArray())
+                }
+            }.onSuccess {
+                _userMessage.value = "History exported successfully"
+            }.onFailure {
+                _userMessage.value = "Failed to export history"
+            }
+        }
+    }
+
     fun deleteHistoryEntry(entry: OtaHistoryEntry) {
         viewModelScope.launch {
             repository.deleteHistoryEntry(entry)

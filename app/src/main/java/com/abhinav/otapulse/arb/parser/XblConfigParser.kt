@@ -91,8 +91,9 @@ class XblConfigParser {
             var hashSize = 0L
 
             for (i in phNum - 1 downTo 0) {
-                val phPosLong = phOff + i.toLong() * phEntSize
-                if (phPosLong < 0 || phPosLong + PH_SIZE > data.size) continue
+                val phOffsetDelta = i.toLong() * phEntSize
+                if (phOff < 0 || phOff > data.size - PH_SIZE || phOffsetDelta > data.size - PH_SIZE - phOff) continue
+                val phPosLong = phOff + phOffsetDelta
                 val phPos = phPosLong.toInt()
 
                 val phBuf = ByteBuffer.wrap(data, phPos, PH_SIZE).order(ByteOrder.LITTLE_ENDIAN)
@@ -111,7 +112,7 @@ class XblConfigParser {
                 }
             }
 
-            if (hashSize <= 0L || hashOff < 0 || hashOff + hashSize > data.size) {
+            if (hashSize <= 0L || hashOff < 0 || hashOff > data.size || hashSize > data.size - hashOff) {
                 Log.w(TAG, "HASH segment not found or out of bounds")
                 return null
             }

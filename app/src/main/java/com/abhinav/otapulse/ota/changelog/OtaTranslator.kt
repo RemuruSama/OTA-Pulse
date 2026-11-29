@@ -35,7 +35,11 @@ import javax.inject.Singleton
 class OtaTranslator @Inject constructor(
     private val httpClient: OkHttpClient
 ) {
-    private val translationCache = ConcurrentHashMap<String, String>()
+    private val translationCache: MutableMap<String, String> = java.util.Collections.synchronizedMap(
+        object : java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 100
+        }
+    )
 
     /**
      * Returns true if the text contains Chinese (CJK Unified Ideographs).
@@ -92,6 +96,8 @@ class OtaTranslator @Inject constructor(
                     Result.failure(IOException("Empty translation result"))
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

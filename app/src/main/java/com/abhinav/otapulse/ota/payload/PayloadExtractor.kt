@@ -135,6 +135,10 @@ class PayloadExtractor(
             val bundleStart = header.blobOffset + op.dataOffset
             var bundleLength = op.dataLength
             val maxBundleSize = 4 * 1024 * 1024L // 4MB
+            val maxSingleOpSize = 64 * 1024 * 1024L // 64MB hard cap for single uncoalesced op
+            require(bundleLength in 1..maxSingleOpSize) {
+                "Invalid operation dataLength: $bundleLength bytes"
+            }
 
             var nextIdx = i + 1
             while (nextIdx < ops.size) {
@@ -197,22 +201,44 @@ class PayloadExtractor(
         )
     }
 
+    private fun readBoundedBytes(input: java.io.InputStream, maxBytes: Long): ByteArray {
+        val cap = maxBytes.coerceIn(1L, 128L * 1024 * 1024)
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16384)
+        var total = 0L
+        while (true) {
+            val r = input.read(buf)
+            if (r == -1) break
+            if (total + r > cap) {
+                error("Decompressed operation output exceeded maximum allowed size ($cap bytes)")
+            }
+            out.write(buf, 0, r)
+            total += r
+        }
+        return out.toByteArray()
+    }
+
     private fun processOperation(data: ByteArray, op: InstallOperation, partitionName: String): ByteArray {
         val stream = ByteArrayInputStream(data)
+        val expectedDstBytes = op.dstExtentsList.sumOf { it.numBlocks } * blockSize
+        val maxDecompressedBytes = maxOf(expectedDstBytes, 16L * 1024 * 1024)
         return when (op.type) {
             InstallOperation.Type.REPLACE ->
                 data
 
             InstallOperation.Type.REPLACE_BZ ->
-                BZip2CompressorInputStream(stream).use { it.readBytes() }
+                BZip2CompressorInputStream(stream).use { readBoundedBytes(it, maxDecompressedBytes) }
 
             InstallOperation.Type.REPLACE_XZ ->
-                XZInputStream(stream).use { it.readBytes() }
+                XZInputStream(stream).use { readBoundedBytes(it, maxDecompressedBytes) }
 
             InstallOperation.Type.SOURCE_BSDIFF,
             InstallOperation.Type.BROTLI_BSDIFF -> {
                 val reader = sourceReader ?: error("${op.type} requires a source partition reader.")
                 val totalExtentBytes = op.srcExtentsList.sumOf { it.numBlocks } * blockSize
+                require(totalExtentBytes in 0..Int.MAX_VALUE.toLong()) {
+                    "Source extent size out of range: $totalExtentBytes"
+                }
                 val combined = ByteArray(totalExtentBytes.toInt())
                 var writePos = 0
                 for (extent in op.srcExtentsList) {
@@ -227,7 +253,7 @@ class PayloadExtractor(
                 }
                 
                 val patch = if (op.type == InstallOperation.Type.BROTLI_BSDIFF) {
-                    BrotliCompressorInputStream(stream).use { it.readBytes() }
+                    BrotliCompressorInputStream(stream).use { readBoundedBytes(it, maxDecompressedBytes) }
                 } else {
                     data
                 }

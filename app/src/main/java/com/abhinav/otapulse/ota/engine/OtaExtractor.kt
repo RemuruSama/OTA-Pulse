@@ -334,31 +334,15 @@ class OtaExtractor(private val context: Context) {
         val resume = stateStore.load(partitionName)
         val sourceReader = session.sourceFile?.let { FileSourceReader(it) }
 
-        val finalState = if (session.extractor != null) {
-            val extractorWithSource = if (sourceReader != null) {
-                PayloadExtractor(session.url, http, session.header,
-                    if (session.manifest.hasBlockSize()) session.manifest.blockSize.toLong() else 4096L,
-                    sourceReader)
-            } else session.extractor
+        val finalState = try {
+            if (session.extractor != null) {
+                val extractorWithSource = if (sourceReader != null) {
+                    PayloadExtractor(session.url, http, session.header,
+                        if (session.manifest.hasBlockSize()) session.manifest.blockSize.toLong() else 4096L,
+                        sourceReader)
+                } else session.extractor
 
-            extractorWithSource.extract(
-                partitionName = partitionName,
-                manifest = session.manifest,
-                output = output,
-                resumeState = resume
-            ) { done, total, opIdx ->
-                val state = ExtractionState(partitionName, opIdx, done, total)
-                stateStore.save(state)
-                onProgress(state)
-            }
-        } else if (session.localPayloadOffset != null && session.localPayloadSize != null && session.localUri != null) {
-            // Fast extraction skipping cache by using Offset IO mapping directly against the ZIP
-            val baseReader = LocalRangeReader(context, session.localUri)
-            val offsetReader = OffsetLocalByteReader(baseReader, session.localPayloadOffset, session.localPayloadSize)
-            offsetReader.use { reader ->
-                val blockSize = if (session.manifest.hasBlockSize()) session.manifest.blockSize.toLong() else 4096L
-                val localExtractor = LocalPayloadExtractor(reader, session.header, blockSize, sourceReader)
-                localExtractor.extract(
+                extractorWithSource.extract(
                     partitionName = partitionName,
                     manifest = session.manifest,
                     output = output,
@@ -368,27 +352,47 @@ class OtaExtractor(private val context: Context) {
                     stateStore.save(state)
                     onProgress(state)
                 }
-            }
-        } else {
-            val localPayloadFile = session.localPayloadFile
-                ?: LocalMetadataReader.extractPayloadToCache(
-                    context,
-                    requireNotNull(session.localUri) { "Missing local OTA URI." }
-                )
-            LocalFileReader(localPayloadFile).use { reader ->
-                val blockSize = if (session.manifest.hasBlockSize()) session.manifest.blockSize.toLong() else 4096L
-                val localExtractor = LocalPayloadExtractor(reader, session.header, blockSize, sourceReader)
-                localExtractor.extract(
-                    partitionName = partitionName,
-                    manifest = session.manifest,
-                    output = output,
-                    resumeState = resume
-                ) { done, total, opIdx ->
-                    val state = ExtractionState(partitionName, opIdx, done, total)
-                    stateStore.save(state)
-                    onProgress(state)
+            } else if (session.localPayloadOffset != null && session.localPayloadSize != null && session.localUri != null) {
+                // Fast extraction skipping cache by using Offset IO mapping directly against the ZIP
+                val baseReader = LocalRangeReader(context, session.localUri)
+                val offsetReader = OffsetLocalByteReader(baseReader, session.localPayloadOffset, session.localPayloadSize)
+                offsetReader.use { reader ->
+                    val blockSize = if (session.manifest.hasBlockSize()) session.manifest.blockSize.toLong() else 4096L
+                    val localExtractor = LocalPayloadExtractor(reader, session.header, blockSize, sourceReader)
+                    localExtractor.extract(
+                        partitionName = partitionName,
+                        manifest = session.manifest,
+                        output = output,
+                        resumeState = resume
+                    ) { done, total, opIdx ->
+                        val state = ExtractionState(partitionName, opIdx, done, total)
+                        stateStore.save(state)
+                        onProgress(state)
+                    }
+                }
+            } else {
+                val localPayloadFile = session.localPayloadFile
+                    ?: LocalMetadataReader.extractPayloadToCache(
+                        context,
+                        requireNotNull(session.localUri) { "Missing local OTA URI." }
+                    )
+                LocalFileReader(localPayloadFile).use { reader ->
+                    val blockSize = if (session.manifest.hasBlockSize()) session.manifest.blockSize.toLong() else 4096L
+                    val localExtractor = LocalPayloadExtractor(reader, session.header, blockSize, sourceReader)
+                    localExtractor.extract(
+                        partitionName = partitionName,
+                        manifest = session.manifest,
+                        output = output,
+                        resumeState = resume
+                    ) { done, total, opIdx ->
+                        val state = ExtractionState(partitionName, opIdx, done, total)
+                        stateStore.save(state)
+                        onProgress(state)
+                    }
                 }
             }
+        } finally {
+            sourceReader?.close()
         }
         stateStore.clear(partitionName)
         finalState

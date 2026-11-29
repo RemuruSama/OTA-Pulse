@@ -40,75 +40,80 @@ object BsDiffApplier {
             throw IllegalArgumentException("Invalid header values")
         }
 
+        val remainingAfterHeader = (patchData.size - HEADER_SIZE).toLong()
+        if (ctrlBlockLen > remainingAfterHeader || diffBlockLen > remainingAfterHeader - ctrlBlockLen) {
+            throw IllegalArgumentException("Corrupt patch: block lengths exceed patch size")
+        }
+
         if (newSize > MAX_NEW_SIZE) {
             throw IllegalArgumentException("Patch output too large: $newSize bytes (max allowed: $MAX_NEW_SIZE)")
         }
 
         val newData = ByteArray(newSize.toInt())
 
-        val ctrlStream = BZip2CompressorInputStream(
+        BZip2CompressorInputStream(
             ByteArrayInputStream(patchData, HEADER_SIZE, ctrlBlockLen.toInt())
-        )
-        val diffStream = BZip2CompressorInputStream(
-            ByteArrayInputStream(patchData, (HEADER_SIZE + ctrlBlockLen).toInt(), diffBlockLen.toInt())
-        )
-        val extraStream = BZip2CompressorInputStream(
-            ByteArrayInputStream(patchData, (HEADER_SIZE + ctrlBlockLen + diffBlockLen).toInt(), patchData.size - (HEADER_SIZE + ctrlBlockLen + diffBlockLen).toInt())
-        )
+        ).use { ctrlStream ->
+            BZip2CompressorInputStream(
+                ByteArrayInputStream(patchData, (HEADER_SIZE + ctrlBlockLen).toInt(), diffBlockLen.toInt())
+            ).use { diffStream ->
+                BZip2CompressorInputStream(
+                    ByteArrayInputStream(
+                        patchData,
+                        (HEADER_SIZE + ctrlBlockLen + diffBlockLen).toInt(),
+                        (remainingAfterHeader - ctrlBlockLen - diffBlockLen).toInt()
+                    )
+                ).use { extraStream ->
+                    var oldOffset = 0
+                    var newOffset = 0
 
-        try {
-            var oldOffset = 0
-            var newOffset = 0
+                    val ctrlBuf = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
+                    val chunkBuf = ByteArray(8192)
 
-            val ctrlBuf = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
-            val chunkBuf = ByteArray(8192)
+                    while (newOffset < newSize) {
+                        // Read control data
+                        val addLen = readStreamLong(ctrlStream, ctrlBuf)
+                        val copyLen = readStreamLong(ctrlStream, ctrlBuf)
+                        val offsetChange = readStreamLong(ctrlStream, ctrlBuf)
 
-            while (newOffset < newSize) {
-                // Read control data
-                val addLen = readStreamLong(ctrlStream, ctrlBuf)
-                val copyLen = readStreamLong(ctrlStream, ctrlBuf)
-                val offsetChange = readStreamLong(ctrlStream, ctrlBuf)
+                        if (addLen < 0 || addLen > newSize - newOffset) {
+                            throw IllegalArgumentException("Corrupt patch: invalid addLen ($addLen)")
+                        }
 
-                if (newOffset + addLen > newSize) {
-                    throw IllegalArgumentException("Corrupt patch: addLen too large")
-                }
+                        // 1. Add old data to diff data (buffered chunks)
+                        var addRemaining = addLen.toInt()
+                        var chunkOffset = 0
+                        while (addRemaining > 0) {
+                            val toRead = minOf(chunkBuf.size, addRemaining)
+                            val bytesRead = diffStream.read(chunkBuf, 0, toRead)
+                            if (bytesRead == -1) throw IllegalArgumentException("Unexpected EOF in diff stream")
+                            for (j in 0 until bytesRead) {
+                                val currentOldPos = oldOffset + chunkOffset + j
+                                val oldVal = if (currentOldPos in oldData.indices) oldData[currentOldPos] else 0
+                                newData[newOffset + chunkOffset + j] = (oldVal + chunkBuf[j]).toByte()
+                            }
+                            chunkOffset += bytesRead
+                            addRemaining -= bytesRead
+                        }
+                        newOffset += addLen.toInt()
+                        oldOffset += addLen.toInt()
 
-                // 1. Add old data to diff data (buffered chunks)
-                var addRemaining = addLen.toInt()
-                var chunkOffset = 0
-                while (addRemaining > 0) {
-                    val toRead = minOf(chunkBuf.size, addRemaining)
-                    val bytesRead = diffStream.read(chunkBuf, 0, toRead)
-                    if (bytesRead == -1) throw IllegalArgumentException("Unexpected EOF in diff stream")
-                    for (j in 0 until bytesRead) {
-                        val currentOldPos = oldOffset + chunkOffset + j
-                        val oldVal = if (currentOldPos in oldData.indices) oldData[currentOldPos] else 0
-                        newData[newOffset + chunkOffset + j] = (oldVal + chunkBuf[j]).toByte()
+                        if (copyLen < 0 || copyLen > newSize - newOffset) {
+                            throw IllegalArgumentException("Corrupt patch: invalid copyLen ($copyLen)")
+                        }
+
+                        // 2. Copy extra data
+                        var extraRead = 0
+                        while (extraRead < copyLen.toInt()) {
+                            val read = extraStream.read(newData, newOffset + extraRead, copyLen.toInt() - extraRead)
+                            if (read == -1) throw IllegalArgumentException("Unexpected EOF in extra stream")
+                            extraRead += read
+                        }
+                        newOffset += copyLen.toInt()
+                        oldOffset += offsetChange.toInt()
                     }
-                    chunkOffset += bytesRead
-                    addRemaining -= bytesRead
                 }
-                newOffset += addLen.toInt()
-                oldOffset += addLen.toInt()
-
-                if (newOffset + copyLen > newSize) {
-                    throw IllegalArgumentException("Corrupt patch: copyLen too large")
-                }
-
-                // 2. Copy extra data
-                var extraRead = 0
-                while (extraRead < copyLen.toInt()) {
-                    val read = extraStream.read(newData, newOffset + extraRead, copyLen.toInt() - extraRead)
-                    if (read == -1) throw IllegalArgumentException("Unexpected EOF in extra stream")
-                    extraRead += read
-                }
-                newOffset += copyLen.toInt()
-                oldOffset += offsetChange.toInt()
             }
-        } finally {
-            ctrlStream.close()
-            diffStream.close()
-            extraStream.close()
         }
 
         return newData

@@ -16,6 +16,8 @@
 
 package com.abhinav.otapulse.feature.updates.ui
 
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -152,7 +154,7 @@ fun HomeUpdateScreen(
     onNavigateToSettings: () -> Unit = {},
     viewModel: HomeUpdateViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     HomeUpdateContent(
         uiState = uiState,
         modifier = modifier,
@@ -1000,8 +1002,6 @@ fun HomeUpdateContent(
             isStartingExtraction = uiState.isStartingExtraction,
             onClearStartingExtraction = { onClearStartingExtraction() }
         )
-
-        Spacer(modifier = Modifier.height(LocalNavBarHeight.current))
     }
 }
 

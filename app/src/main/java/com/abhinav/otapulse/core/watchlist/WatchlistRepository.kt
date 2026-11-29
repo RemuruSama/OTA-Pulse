@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -42,6 +43,7 @@ class WatchlistRepository @Inject constructor(
     val watchlistFlow: Flow<List<WatchlistDevice>> = _watchlistFlow.asStateFlow()
 
     private val lock = Any()
+    private val persistMutex = kotlinx.coroutines.sync.Mutex()
     private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     companion object {
@@ -76,12 +78,14 @@ class WatchlistRepository @Inject constructor(
 
     private fun saveWatchlistLocked(devices: List<WatchlistDevice>) {
         _watchlistFlow.value = devices
+        val json = gson.toJson(devices)
         coroutineScope.launch {
-            try {
-                val json = gson.toJson(devices)
-                prefs.edit().putString(KEY_WATCHLIST_JSON, json).apply()
-            } catch (e: Exception) {
-                android.util.Log.e("WatchlistRepository", "Failed to save watchlist to preferences", e)
+            persistMutex.withLock {
+                try {
+                    prefs.edit().putString(KEY_WATCHLIST_JSON, json).apply()
+                } catch (e: Exception) {
+                    android.util.Log.e("WatchlistRepository", "Failed to save watchlist to preferences", e)
+                }
             }
         }
     }

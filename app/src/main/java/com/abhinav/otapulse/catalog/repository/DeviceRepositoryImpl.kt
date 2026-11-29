@@ -55,9 +55,9 @@ class DeviceRepositoryImpl @Inject constructor(
     }
 
     private fun loadLocalCatalog() {
-        try {
+        val loaded = try {
             if (devicesFile.exists()) {
-                inMemoryFixedDevices = DeviceCatalogParser.parseDevices(
+                DeviceCatalogParser.parseDevices(
                     devicesFile.readText()
                 ).devices
             } else {
@@ -76,10 +76,13 @@ class DeviceRepositoryImpl @Inject constructor(
                     }
                 }
 
-                inMemoryFixedDevices = allDevices
+                allDevices
             }
         } catch (e: Exception) {
-            inMemoryFixedDevices = emptyList()
+            emptyList()
+        }
+        synchronized(lock) {
+            inMemoryFixedDevices = loaded
         }
     }
 

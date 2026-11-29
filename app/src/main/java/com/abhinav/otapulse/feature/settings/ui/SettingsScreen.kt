@@ -16,6 +16,8 @@
 
 package com.abhinav.otapulse.feature.settings.ui
 
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -119,8 +121,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val themeSettings by viewModel.themeSettings.collectAsState()
-    val appSettings by viewModel.appSettings.collectAsState()
+    val themeSettings by viewModel.themeSettings.collectAsStateWithLifecycle()
+    val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val view = LocalView.current
     val pm = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }

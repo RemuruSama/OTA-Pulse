@@ -37,6 +37,13 @@ class ArbChecker @Inject constructor(
                 withTimeout(TIMEOUT_MS) {
                     doCheck(otaDownloadUrl)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                if (e is kotlinx.coroutines.TimeoutCancellationException) {
+                    Log.w(TAG, "ARB check timed out for $otaDownloadUrl")
+                    null
+                } else {
+                    throw e
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "ARB check failed for $otaDownloadUrl: ${e.message}")
                 null
@@ -88,6 +95,8 @@ class ArbChecker @Inject constructor(
                 } else {
                     Log.w(TAG, "Failed to parse ARB data from $partitionName, trying next candidate...")
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error while processing partition $partitionName: ${e.message}")
             }

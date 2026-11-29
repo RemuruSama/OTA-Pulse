@@ -71,9 +71,10 @@ sealed class Screen(val route: String) {
             url: String = "",
             changelog: String = ""
         ): String {
-            val encodedUrl = try { URLEncoder.encode(url, "UTF-8") } catch (_: java.io.UnsupportedEncodingException) { url }
-            val encodedChangelog = try { URLEncoder.encode(changelog, "UTF-8") } catch (_: java.io.UnsupportedEncodingException) { changelog }
-            return "app_update?version=$version&url=$encodedUrl&changelog=$encodedChangelog"
+            val encodedVersion = android.net.Uri.encode(version)
+            val encodedUrl = android.net.Uri.encode(url)
+            val encodedChangelog = android.net.Uri.encode(changelog)
+            return "app_update?version=$encodedVersion&url=$encodedUrl&changelog=$encodedChangelog"
         }
     }
 

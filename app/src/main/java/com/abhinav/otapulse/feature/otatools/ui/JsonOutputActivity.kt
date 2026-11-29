@@ -1,5 +1,7 @@
 package com.abhinav.otapulse.feature.otatools.ui
 
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -105,8 +107,8 @@ class JsonOutputActivity : AppCompatActivity() {
         val jsonOutput = OtaJsonOutputHelper.getJsonOutput(update)
 
         setContent {
-            val themeSettings by themePreferences.themeSettingsFlow.collectAsState(
-                initial = themePreferences.getThemeSettings()
+            val themeSettings by themePreferences.themeSettingsFlow.collectAsStateWithLifecycle(
+                initialValue = themePreferences.getThemeSettings()
             )
 
             OtaPulseTheme(
@@ -164,9 +166,12 @@ class JsonOutputActivity : AppCompatActivity() {
 
         fun createIntent(context: Context, otaUpdate: OtaUpdate, regionName: String? = null): Intent {
             JsonOutputDataHolder.set(otaUpdate)
-            return Intent(context, JsonOutputActivity::class.java)
-                .putExtra(EXTRA_OTA_UPDATE, otaUpdate)
-                .putExtra(EXTRA_REGION_NAME, regionName)
+            return Intent(context, JsonOutputActivity::class.java).apply {
+                putExtra(EXTRA_REGION_NAME, regionName)
+                if ((otaUpdate.rawJson?.length ?: 0) <= 200_000) {
+                    putExtra(EXTRA_OTA_UPDATE, otaUpdate)
+                }
+            }
         }
     }
 }

@@ -16,6 +16,8 @@
 
 package com.abhinav.otapulse.feature.history.ui
 
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.ui.res.stringResource
@@ -148,10 +150,10 @@ fun HistoryScreen(
     val context = LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
     val focusManager = LocalFocusManager.current
-    val historyList by historyViewModel.historyFlow.collectAsState()
-    val checkingArbIds by historyViewModel.checkingArbIds.collectAsState()
-    val userMessage by historyViewModel.userMessage.collectAsState()
-    val devicesUiState by devicesViewModel.uiState.collectAsState()
+    val historyList by historyViewModel.historyFlow.collectAsStateWithLifecycle()
+    val checkingArbIds by historyViewModel.checkingArbIds.collectAsStateWithLifecycle()
+    val userMessage by historyViewModel.userMessage.collectAsStateWithLifecycle()
+    val devicesUiState by devicesViewModel.uiState.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val listState = rememberLazyListState()
     val reduceMotion = com.abhinav.otapulse.core.ui.theme.LocalReduceMotion.current
@@ -187,39 +189,11 @@ fun HistoryScreen(
     }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        uri?.let {
-            try {
-                context.contentResolver.openInputStream(it)?.use { stream ->
-                    val json = stream.bufferedReader().use { reader -> reader.readText() }
-                    val type = object : TypeToken<List<OtaHistoryEntry>>() {}.type
-                    val list: List<OtaHistoryEntry> = Gson().fromJson(json, type) ?: emptyList()
-                    if (list.isNotEmpty()) {
-                        historyViewModel.importHistory(list)
-                        Toast.makeText(context, context.getString(R.string.history_imported_count, list.size), Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(context, context.getString(R.string.history_no_records_in_file), Toast.LENGTH_SHORT).show()
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(context, context.getString(R.string.history_import_failed), Toast.LENGTH_SHORT).show()
-            }
-        }
+        uri?.let { historyViewModel.importFromUri(context.contentResolver, it) }
     }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
-        uri?.let {
-            try {
-                val json = Gson().toJson(historyList)
-                context.contentResolver.openOutputStream(it)?.use { stream ->
-                    stream.write(json.toByteArray())
-                }
-                Toast.makeText(context, context.getString(R.string.history_exported_success), Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(context, context.getString(R.string.history_export_failed), Toast.LENGTH_SHORT).show()
-            }
-        }
+        uri?.let { historyViewModel.exportToUri(context.contentResolver, it, historyList) }
     }
 
     if (showClearDialog) {

@@ -47,32 +47,44 @@ class ZipRemoteParser(
 
     // ── Public API ────────────────────────────────────────────────────────────
 
+    @Volatile
+    private var cachedCdData: ByteArray? = null
+
     suspend fun findEntry(name: String): RemoteZipEntry {
-        val tailStart = maxOf(0L, fileSize - TAIL_SIZE)
-        val tail = http.fetchBytes(url, tailStart, fileSize - 1)
+        val cdData = cachedCdData ?: run {
+            val tailStart = maxOf(0L, fileSize - TAIL_SIZE)
+            val tail = http.fetchBytes(url, tailStart, fileSize - 1)
 
-        // EOCD32 is always present; search backward to skip any trailing garbage.
-        val eocdPos = findSigFromEnd(tail, EOCD_SIG)
-            ?: error(
-                "No EOCD signature found in last ${tail.size} bytes. " +
-                        "The server may have returned partial data, or this is not a ZIP file."
-            )
+            // EOCD32 is always present; search backward to skip any trailing garbage.
+            val eocdPos = findSigFromEnd(tail, EOCD_SIG)
+                ?: error(
+                    "No EOCD signature found in last ${tail.size} bytes. " +
+                            "The server may have returned partial data, or this is not a ZIP file."
+                )
 
-        val buf = ByteBuffer.wrap(tail).order(ByteOrder.LITTLE_ENDIAN)
-        val cdSizeRaw   = buf.getInt(eocdPos + 12).toUInt().toLong()
-        val cdOffsetRaw = buf.getInt(eocdPos + 16).toUInt().toLong()
+            val buf = ByteBuffer.wrap(tail).order(ByteOrder.LITTLE_ENDIAN)
+            val cdSizeRaw   = buf.getInt(eocdPos + 12).toUInt().toLong()
+            val cdOffsetRaw = buf.getInt(eocdPos + 16).toUInt().toLong()
 
-        val (cdSize, cdOffset) = if (
-            cdOffsetRaw == 0xFFFF_FFFFL ||
-            cdSizeRaw   == 0xFFFF_FFFFL
-        ) {
-            // ZIP64: LOC64 is ALWAYS exactly 20 bytes before EOCD32.
-            resolveZip64CD(tail, tailStart, eocdPos)
-        } else {
-            Pair(cdSizeRaw, cdOffsetRaw)
+            val (cdSize, cdOffset) = if (
+                cdOffsetRaw == 0xFFFF_FFFFL ||
+                cdSizeRaw   == 0xFFFF_FFFFL
+            ) {
+                // ZIP64: LOC64 is ALWAYS exactly 20 bytes before EOCD32.
+                resolveZip64CD(tail, tailStart, eocdPos)
+            } else {
+                Pair(cdSizeRaw, cdOffsetRaw)
+            }
+
+            require(cdSize in 1L..32L * 1024 * 1024) {
+                "Invalid ZIP central directory size: $cdSize"
+            }
+            require(cdOffset >= 0L && cdOffset <= fileSize && cdSize <= fileSize - cdOffset) {
+                "ZIP central directory out of bounds: offset=$cdOffset, size=$cdSize, fileSize=$fileSize"
+            }
+
+            http.fetchBytes(url, cdOffset, cdOffset + cdSize - 1).also { cachedCdData = it }
         }
-
-        val cdData = http.fetchBytes(url, cdOffset, cdOffset + cdSize - 1)
         return parseCentralDirectory(cdData, name)
             ?: error("'$name' not found in ZIP central directory.")
     }

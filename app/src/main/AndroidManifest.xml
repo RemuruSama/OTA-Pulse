@@ -80,7 +80,6 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.abhinav.otapulse.action.WIDGET_CHECK_NOW" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

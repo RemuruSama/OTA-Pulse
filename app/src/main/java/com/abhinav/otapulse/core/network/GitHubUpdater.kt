@@ -85,8 +85,10 @@ object GitHubUpdater {
                     val assets = json.getAsJsonArray("assets")
                     if (assets.size() > 0) {
                         val downloadUrl = assets[0].asJsonObject.get("browser_download_url").asString
-                        val body = json.get("body").asString
-                        return UpdateInfo(latestTag, downloadUrl, body)
+                        if (AppUpdateSecurity.isTrustedUpdateUrl(downloadUrl)) {
+                            val body = json.get("body")?.asString ?: ""
+                            return UpdateInfo(latestTag, downloadUrl, body)
+                        }
                     } else {
                         Log.e(TAG, "No assets (APK) attached to the release!")
                     }
@@ -124,7 +126,9 @@ object GitHubUpdater {
                                 httpClient.newCall(assetsReq).execute().use { assetsResp ->
                                     val html = assetsResp.body.string()
                                     val match = Regex("""href="([^"]+\.apk)"""", RegexOption.IGNORE_CASE).find(html)
-                                    match?.groupValues?.get(1)?.let { if (it.startsWith("/")) "https://github.com$it" else it }
+                                    match?.groupValues?.get(1)
+                                        ?.let { if (it.startsWith("/")) "https://github.com$it" else it }
+                                        ?.takeIf { AppUpdateSecurity.isTrustedUpdateUrl(it) }
                                 }
                             }.getOrNull() ?: "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/$tag/otapulse_update_$cleanLatest.apk"
 

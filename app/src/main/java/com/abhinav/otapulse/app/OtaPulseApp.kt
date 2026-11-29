@@ -16,6 +16,8 @@
 
 package com.abhinav.otapulse.app
 
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
@@ -142,9 +144,9 @@ fun OtaPulseApp(
     appUpdateRepository: AppUpdateRepository,
     navigationEvent: Flow<String>
 ) {
-    val themeSettings by themePreferences.themeSettingsFlow.collectAsState(initial = themePreferences.getThemeSettings())
-    val appSettings by appSettingsPreferences.appSettingsFlow.collectAsState(initial = appSettingsPreferences.getAppSettings())
-    val downloads by downloadRepository.allDownloads.collectAsState(initial = emptyList())
+    val themeSettings by themePreferences.themeSettingsFlow.collectAsStateWithLifecycle(initialValue = themePreferences.getThemeSettings())
+    val appSettings by appSettingsPreferences.appSettingsFlow.collectAsStateWithLifecycle(initialValue = appSettingsPreferences.getAppSettings())
+    val downloads by downloadRepository.allDownloads.collectAsStateWithLifecycle(initialValue = emptyList())
     val isDownloading = remember(downloads) {
         downloads.any { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED }
     }

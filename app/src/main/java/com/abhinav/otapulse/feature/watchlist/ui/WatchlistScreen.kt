@@ -16,6 +16,9 @@
 
 package com.abhinav.otapulse.feature.watchlist.ui
 
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.lazy.itemsIndexed
 import android.net.Uri
 import android.text.format.DateUtils
 import android.widget.Toast
@@ -135,10 +138,10 @@ fun WatchlistScreen(
     modifier: Modifier = Modifier,
     viewModel: WatchlistViewModel = hiltViewModel()
 ) {
-    val watchlist by viewModel.watchlist.collectAsState()
-    val uiState by viewModel.uiState.collectAsState()
-    val checkIntervalHours by viewModel.checkIntervalHours.collectAsState()
-    val checkIntervalMinutes by viewModel.checkIntervalMinutes.collectAsState()
+    val watchlist by viewModel.watchlist.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val checkIntervalHours by viewModel.checkIntervalHours.collectAsStateWithLifecycle()
+    val checkIntervalMinutes by viewModel.checkIntervalMinutes.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val view = LocalView.current
     val clipboardManager = LocalClipboardManager.current
@@ -831,9 +834,9 @@ fun WatchlistContent(
                     }
                 }
 
-                items(watchlist, key = { it.id }) { item ->
+                itemsIndexed(watchlist, key = { _, it -> it.id }) { index, item ->
                     val isScanning = uiState.scanningDeviceIds.contains(item.id)
-                    StaggeredItem(visible = showSections, index = watchlist.indexOf(item) + 3) {
+                    StaggeredItem(visible = showSections, index = index + 3) {
                         WatchlistItemCard(
                             item = item,
                             isScanning = isScanning,

@@ -371,7 +371,12 @@ fun InAppBrowserScreen(
                         if (savedInstanceState == null) {
                             post {
                                 if (url == null || url == "about:blank" || url?.isEmpty() == true) {
-                                    loadUrl(initialUrl)
+                                    val trimmed = initialUrl.trim()
+                                    if (trimmed.startsWith("https://", ignoreCase = true) || trimmed.startsWith("http://", ignoreCase = true)) {
+                                        loadUrl(trimmed)
+                                    } else {
+                                        Toast.makeText(ctx, R.string.could_not_open_link, Toast.LENGTH_SHORT).show()
+                                    }
                                 }
                             }
                         } else {
@@ -558,20 +563,31 @@ private fun buildDesktopUserAgent(baseUserAgent: String): String {
 }
 
 private fun openExternally(context: Context, url: String) {
-    if (url.isBlank() || url.startsWith("about:") || url.startsWith("javascript:")) return
+    val trimmed = url.trim()
+    if (trimmed.isBlank() || trimmed.startsWith("about:") || trimmed.startsWith("javascript:")) return
     try {
-        val intent = if (url.startsWith("intent://") || url.startsWith("android-app://")) {
-            Intent.parseUri(url, Intent.URI_INTENT_SCHEME).apply {
-                addCategory(Intent.CATEGORY_BROWSABLE)
-                component = null
-                selector = null
+        val targetUri = Uri.parse(trimmed)
+        val scheme = targetUri.scheme?.lowercase()
+        val safeUrl = if (scheme == "https" || scheme == "http") {
+            trimmed
+        } else if (scheme == "intent") {
+            val parsed = Intent.parseUri(trimmed, Intent.URI_INTENT_SCHEME)
+            parsed.getStringExtra("browser_fallback_url")?.takeIf {
+                it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
             }
         } else {
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-                addCategory(Intent.CATEGORY_BROWSABLE)
-            }
+            null
         }
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        if (safeUrl == null) {
+            Toast.makeText(context, R.string.could_not_open_link, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(safeUrl)).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         context.startActivity(intent)
     } catch (_: Exception) {
         Toast.makeText(context, R.string.could_not_open_link, Toast.LENGTH_SHORT).show()

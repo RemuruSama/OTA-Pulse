@@ -185,10 +185,10 @@ class WatchlistScanner @Inject constructor(
                     realVersionName = annotatedTitle
                 )
             }
-            .sortedByDescending { it.resolvedOtaVersion() }
+            .sortedWith(OtaUtils.otaUpdateComparator.reversed())
 
         // Pick highest build overall
-        val latestOta = bestResults.firstOrNull() ?: candidates.map { it.ota }.maxWithOrNull(compareBy { it.resolvedOtaVersion() })!!
+        val latestOta = bestResults.firstOrNull() ?: candidates.map { it.ota }.maxWithOrNull(OtaUtils.otaUpdateComparator)!!
         val serverOtaVersion = latestOta.resolvedOtaVersion()
         val displayVersion = latestOta.versionName ?: serverOtaVersion
 

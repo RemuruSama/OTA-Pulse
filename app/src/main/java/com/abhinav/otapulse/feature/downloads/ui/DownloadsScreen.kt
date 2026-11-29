@@ -16,6 +16,8 @@
 
 package com.abhinav.otapulse.feature.downloads.ui
 
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -153,7 +155,7 @@ fun DownloadsScreen(
     onNavigateBack: (() -> Unit)? = null,
     viewModel: DownloadsViewModel = hiltViewModel()
 ) {
-    val downloads by viewModel.allDownloads.collectAsState()
+    val downloads by viewModel.allDownloads.collectAsStateWithLifecycle()
     DownloadsContent(
         downloads = downloads,
         modifier = modifier,
@@ -223,7 +225,7 @@ fun DownloadsContent(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 shape = CircleShape,
-                modifier = Modifier.padding(bottom = navBarsBottom + 88.dp)
+                modifier = Modifier.padding(bottom = navBarsBottom + 16.dp)
             ) {
                 Icon(imageVector = Icons.Rounded.Add, contentDescription = stringResource(R.string.downloads_add_cd))
             }
@@ -503,6 +505,7 @@ private fun DownloadItemCard(
                 }
 
                 // Full Package Name (untruncated)
+
                 val packageName = when {
                     download.fileName.isNotBlank() && !download.fileName.startsWith("ota_", ignoreCase = true) -> download.fileName
                     !download.otaUpdate?.fileName.isNullOrBlank() -> download.otaUpdate.fileName
@@ -698,6 +701,7 @@ private fun DownloadItemCard(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "Package Size: ${FormatUtils.formatSize(download.totalBytes.takeIf { it > 0 } ?: download.downloadedBytes)}",
+
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontWeight = FontWeight.Bold,
                                             fontFamily = FontFamily.Monospace
@@ -917,6 +921,7 @@ private fun formatErrorMessage(error: DownloadError): String = when (error) {
     DownloadError.NO_NETWORK_CONNECTION -> "No internet connection detected"
     DownloadError.CONNECTION_TIMED_OUT -> "Server connection timed out"
     DownloadError.HTTP_NOT_FOUND -> "OTA package not found on server (404)"
+
     DownloadError.REQUEST_NOT_SUCCESSFUL -> "Server request failed"
     DownloadError.INSUFFICIENT_STORAGE -> "Insufficient device storage space"
     DownloadError.UNKNOWN_IO_ERROR -> "Storage I/O write error"

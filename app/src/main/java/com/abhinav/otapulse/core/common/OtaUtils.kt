@@ -264,4 +264,15 @@ object OtaUtils {
         val match = BUILD_NUMBER_REGEX.find(version)?.groupValues?.getOrNull(1)
         return match?.toIntOrNull()
     }
+
+    val otaUpdateComparator: Comparator<OtaUpdate> = Comparator { a, b ->
+        val va = a.resolvedOtaVersion()
+        val vb = b.resolvedOtaVersion()
+        when {
+            va == vb -> a.publishedTime.compareTo(b.publishedTime)
+            isServerVersionNewer(va, vb, a.publishedTime, b.publishedTime) -> 1
+            isServerVersionNewer(vb, va, b.publishedTime, a.publishedTime) -> -1
+            else -> va.compareTo(vb)
+        }
+    }
 }

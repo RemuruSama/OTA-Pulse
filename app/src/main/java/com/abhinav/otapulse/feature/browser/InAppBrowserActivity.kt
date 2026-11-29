@@ -16,6 +16,8 @@
 
 package com.abhinav.otapulse.feature.browser
 
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -86,8 +88,8 @@ class InAppBrowserActivity : AppCompatActivity() {
         }
 
         setContent {
-            val currentSettings by themePreferences.themeSettingsFlow.collectAsState(
-                initial = themePreferences.getThemeSettings()
+            val currentSettings by themePreferences.themeSettingsFlow.collectAsStateWithLifecycle(
+                initialValue = themePreferences.getThemeSettings()
             )
 
             val isDark = when (currentSettings.nightMode) {

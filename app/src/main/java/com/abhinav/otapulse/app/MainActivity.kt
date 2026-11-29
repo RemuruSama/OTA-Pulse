@@ -55,6 +55,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -79,7 +80,8 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var appSettingsPreferences: AppSettingsPreferences
 
-    private val navigationEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    private val navigationChannel = kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.BUFFERED)
+    private val navigationEvent = navigationChannel.receiveAsFlow()
 
     companion object {
         private const val TAG = "MainActivity"
@@ -190,7 +192,7 @@ class MainActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.appUpdateState.collectLatest { updateInfo ->
                     if (updateInfo != null && !isDestroyed && !isFinishing) {
-                        navigationEvent.tryEmit(
+                        navigationChannel.trySend(
                             Screen.AppUpdate.createRoute(
                                 version = updateInfo.version,
                                 url = updateInfo.downloadUrl,
@@ -215,34 +217,33 @@ class MainActivity : AppCompatActivity() {
     private fun handleIntent(intent: Intent?): Boolean {
         when (intent?.action) {
             ACTION_OPEN_DOWNLOADS -> {
-                navigationEvent.tryEmit(Screen.Downloads.route)
+                navigationChannel.trySend(Screen.Downloads.route)
                 return true
             }
             "com.abhinav.otapulse.ACTION_SHOW_UPDATE_DIALOG" -> {
                 val version = intent.getStringExtra("update_version") ?: return false
                 val url = intent.getStringExtra("update_url") ?: return false
                 val changelog = intent.getStringExtra("update_changelog") ?: return false
-                navigationEvent.tryEmit(Screen.AppUpdate.createRoute(version, url, changelog))
+                if (!com.abhinav.otapulse.core.network.AppUpdateSecurity.isTrustedUpdateUrl(url)) {
+                    Log.w(TAG, "Rejected untrusted update URL in ACTION_SHOW_UPDATE_DIALOG")
+                    return false
+                }
+                navigationChannel.trySend(Screen.AppUpdate.createRoute(version, url, changelog))
                 return true
             }
             "com.abhinav.otapulse.ACTION_SHOW_UPDATER" -> {
-                navigationEvent.tryEmit(Screen.AppUpdate.createRoute())
+                navigationChannel.trySend(Screen.AppUpdate.createRoute())
                 return true
             }
             "com.abhinav.otapulse.ACTION_OPEN_OTA_DETAILS" -> {
-                val otaJson = intent.getStringExtra("ota_update_json")
-                val payload = if (!otaJson.isNullOrBlank()) {
-                    otaJson
+                val status = com.abhinav.otapulse.core.preferences.OtaStatusStore.getStatus(this)
+                val payload = if (!status.updateJson.isNullOrBlank()) {
+                    status.updateJson
                 } else {
-                    val status = com.abhinav.otapulse.core.preferences.OtaStatusStore.getStatus(this)
-                    if (!status.updateJson.isNullOrBlank()) {
-                        status.updateJson
-                    } else {
-                        "__RESOLVE_FROM_CACHE__"
-                    }
+                    "__RESOLVE_FROM_CACHE__"
                 }
                 com.abhinav.otapulse.core.common.PendingOtaDetailsHolder.setPendingOta(payload)
-                navigationEvent.tryEmit(Screen.HomeUpdate.route)
+                navigationChannel.trySend(Screen.HomeUpdate.route)
                 return true
             }
         }
@@ -417,7 +418,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun navigateToLibraries() {
-        navigationEvent.tryEmit(Screen.Libraries.route)
+        navigationChannel.trySend(Screen.Libraries.route)
     }
 
     private fun isNightModeActive(): Boolean {

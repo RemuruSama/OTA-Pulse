@@ -33,7 +33,11 @@ import javax.inject.Singleton
 class OtaChangelogFetcher @Inject constructor(
     private val httpClient: OkHttpClient
 ) {
-    private val memoryCache = ConcurrentHashMap<String, String>()
+    private val memoryCache: MutableMap<String, String> = java.util.Collections.synchronizedMap(
+        object : java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 100
+        }
+    )
 
     suspend fun fetchChangelog(panelUrl: String): Result<String> = withContext(Dispatchers.IO) {
         val cleanUrl = panelUrl.trim()
@@ -57,6 +61,9 @@ class OtaChangelogFetcher @Inject constructor(
                     return@withContext Result.failure(IOException("Server returned HTTP ${response.code}: ${response.message}"))
                 }
                 val body = response.body
+                if ((body.contentLength()) > 4L * 1024 * 1024) {
+                    return@withContext Result.failure(IOException("Changelog response too large"))
+                }
                 val rawHtml = body.string()
                 val markdown = OtaChangelogParser.parse(rawHtml)
                 if (markdown.isNotBlank()) {
@@ -66,6 +73,8 @@ class OtaChangelogFetcher @Inject constructor(
                     Result.failure(IOException("Changelog was empty after parsing"))
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }

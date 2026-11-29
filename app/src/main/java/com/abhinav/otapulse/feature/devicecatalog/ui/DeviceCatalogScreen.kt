@@ -1,5 +1,7 @@
 package com.abhinav.otapulse.feature.devicecatalog.ui
 
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -142,7 +144,7 @@ fun DeviceCatalogScreen(
     onNavigateToHistory: () -> Unit = {},
     viewModel: DevicesViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val view = LocalView.current
     val focusManager = LocalFocusManager.current

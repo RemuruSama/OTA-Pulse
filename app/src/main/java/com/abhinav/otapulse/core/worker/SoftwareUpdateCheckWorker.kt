@@ -238,7 +238,7 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
         }
 
         // Pick the latest available build among all newer candidates
-        val latestOta = newerUpdates.maxWith(compareBy { it.resolvedOtaVersion() })
+        val latestOta = newerUpdates.maxWith(OtaUtils.otaUpdateComparator)
         val serverOtaVersion = latestOta.resolvedOtaVersion()
         val displayVersion = latestOta.versionName ?: serverOtaVersion
 
