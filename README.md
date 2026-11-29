@@ -8,9 +8,9 @@ OTA Pulse is a modern, high-performance Android application for discovering, dow
 
 - **Device Catalog**: Browse and search 150+ built-in device definitions across OnePlus, Realme, and OPPO with regional variant filters (Global, India, Europe, China, North America, Sri Lanka)
 - **Favorites & Custom Devices**: Star frequently queried devices or define custom device profiles with full import/export backup support
-- **Device Watchlist & Multi-Device Monitoring**: Monitor updates across multiple devices and regional variants simultaneously with throttled background batch scans, clean card status indicators, and dedicated region matrix management
+- **Device Watchlist & Multi-Device Monitoring**: Monitor updates across multiple devices and regional variants simultaneously with throttled background batch scans, clean card status indicators, dedicated region matrix management, and JSON import/export via the top bar overflow menu
 - **Rich OTA Metadata & Human-Readable Changelogs**: Fetch live firmware metadata, update changelogs, full/incremental package sizes, MD5 hashes, and download endpoints; parse BBK HTML/text panel notes into clean Markdown with one-tap Chinese-to-English translation
-- **Custom Streaming Download Engine**: Multi-threaded OkHttp download manager with foreground service supervision, pause/resume persistence, and notification controls
+- **Custom Streaming Download Engine**: Multi-threaded OkHttp download manager with foreground service supervision, pause/resume persistence, notification controls, Wi-Fi-only mode, bandwidth throttling, and custom download location selection
 - **Selective Partition Extraction**: Inspect remote ZIP central directories over HTTP byte-range requests with ZIP64 64-bit disk offset support to extract critical partitions (e.g. `boot.img`, `init_boot.img`, `vendor_boot.img`, `recovery.img`) without downloading full 8 GB archives
 - **Anti-Rollback (ARB) Protection**: Parse Qualcomm XBL and ELF headers directly from payloads before extraction to guard against firmware rollback bricks
 - **Adaptive Home Screen Widget & Quick Settings Tile**: Compact (2x2) and detailed (4x2) home screen widgets with Material 3 dynamic Monet colors, Pure Black AMOLED synchronization, and a one-tap Quick Settings Tile for instant background OTA checks
@@ -21,7 +21,7 @@ OTA Pulse is a modern, high-performance Android application for discovering, dow
   - _ARB Checker_: Anti-Rollback index inspection and safety warnings
 - **Query History**: Searchable, Room-backed query history with one-tap re-queries
 - **Hardware Identification**: Automatic local SoC and model detection on the Home update screen with equalized metric card layouts
-- **Self-Updating & Background Scheduling**: Centralized periodic update scheduler (`SoftwareUpdateScheduler`), modern interactive clock interval picker (hours, minutes, seconds), and in-app GitHub release update checks with boot persistence
+- **Self-Updating & Background Scheduling**: Centralized periodic update scheduler (`SoftwareUpdateScheduler`), redesigned check interval cadence selector (15 min – 24 h), boot persistence, and hardened in-app GitHub release update checks with URL validation and APK signing-certificate verification
 - **Global Localization**: 25+ regional languages supported out of the box
 - **Dynamic Theming & Modern Navigation**: 100% Jetpack Compose UI with Material Design 3, Material Kolor dynamic color extraction, AMOLED pure black mode, expandable pill bottom navigation bar with spring physics, and full state preservation across tab navigation
 
@@ -39,6 +39,7 @@ OTA Pulse is a modern, high-performance Android application for discovering, dow
 - **Networking**: OkHttp 5.5.1 + Custom Streaming Range Engine
 - **Payload & Compression**: Brotli 0.1.2, Apache Commons Compress 1.28.0, XZ 1.12, Protobuf Lite 4.36.2
 - **Markdown & Serialization**: Markwon 4.6.2, Gson 2.15.0
+- **Logging**: Timber 5.0.1
 
 ## Quick Start
 
@@ -61,7 +62,7 @@ OTA Pulse is a modern, high-performance Android application for discovering, dow
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `./gradlew assembleDebug`        | Build debug APK (`app/build/outputs/apk/debug/`)                                                                    |
 | `./gradlew assembleRelease`      | Build optimized release APK (`app/build/outputs/apk/release/`)                                                      |
-| `./gradlew test`                 | Run all 17 unit test suites across catalog, network, download, changelog, watchlist, navigation, and crypto modules |
+| `./gradlew test`                 | Run all 18 unit test suites across app, catalog, network, download, changelog, watchlist, navigation, and crypto modules |
 | `./gradlew connectedAndroidTest` | Run instrumented tests on an active device or emulator                                                              |
 | `./gradlew lint`                 | Run Android lint analysis against `lint-baseline.xml`                                                               |
 
@@ -106,8 +107,8 @@ Otaupdater/
 │     │  │  ├─ navigation/      # Compose Navigation host (OtaPulseNavGraph), Screen routes, LocalNavBarHeight
 │     │  │  └─ ota/             # OTA engine, payload manifest, remote ZIP range parser, changelog & translation
 │     │  │     └─ changelog/    # In-memory changelog fetcher, Markdown parser, Chinese-to-English translator
-│     │  └─ res/                # Density-qualified drawables, RemoteViews layouts, and 25+ localized string resources
-│     └─ test/                  # 17 comprehensive unit test suites
+│     │  └─ res/                # Density-qualified drawables, RemoteViews layouts, HTTPS-only network_security_config, and 25+ localized string resources
+│     └─ test/                  # 18 comprehensive unit test suites
 ├─ devices/                     # JSON device catalog (oneplus.json, oppo.json, realme.json)
 ├─ gradle/
 │  └─ libs.versions.toml        # Version catalog
@@ -118,7 +119,7 @@ Otaupdater/
 
 ## Architecture & Decisions
 
-OTA Pulse enforces strict package ownership and modular boundaries. Read [architecture.md](architecture.md) for the complete package blueprint, runtime flow, resource layer details, pressure points, and documented architectural.
+OTA Pulse enforces strict package ownership and modular boundaries. Read [architecture.md](architecture.md) for the complete package blueprint, runtime flow, resource layer details, pressure points, and documented architectural decisions.
 
 ## Contributing
 

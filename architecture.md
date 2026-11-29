@@ -51,13 +51,15 @@ From [app/build.gradle.kts](file:///c:/Users/abhin/AndroidStudioProjects/Otaupda
 - AndroidX Lifecycle Compose 2.11.0
 - Coroutines 1.11.0
 - Dynamic Animation (`androidx.dynamicanimation.ktx 1.1.0`)
+- Timber 5.0.1 (structured logging)
 
 **Important Nuances**
 
 - **100% Jetpack Compose Presentation & Legacy View Pruning**: The app has completed its migration from XML fragments and ViewBinding to a pure Jetpack Compose presentation layer. ViewBinding is explicitly disabled (`viewBinding = false`), and all legacy View/Fragment dependencies (`glide`, `flexbox`, `constraintlayout`, `recyclerview`, `fragment-ktx`, `kapt`) have been pruned. Presentation is driven by [OtaPulseApp.kt](file:///c:/Users/abhin/AndroidStudioProjects/Otaupdater/app/src/main/java/com/abhinav/otapulse/app/OtaPulseApp.kt) (`setContent { OtaPulseApp() }`) and [OtaPulseNavGraph.kt](file:///c:/Users/abhin/AndroidStudioProjects/Otaupdater/app/src/main/java/com/abhinav/otapulse/navigation/OtaPulseNavGraph.kt).
 - **Navigation State Preservation & Physics Motion**: Navigation Compose bottom bar navigation preserves scroll positions, page state, and entered form inputs across destinations (`saveState = true`, `restoreState = true`). AndroidX 2.10.2 predictive pop card shrink effects (`scaleOut(0.7f)`) are overridden with smooth slide and fade transitions. The bottom bar utilizes an expandable floating pill layout with active tab labels and physics-tuned spring motion.
-- **Custom OkHttp Download Engine & Streaming Range ZIP Parsing**: The app uses a custom high-performance download engine built directly on OkHttp in `core/download` with pause/resume capabilities, foreground service supervision, and ZIP64 extra field parsing (0x0001) with 64-bit disk offset alignment and extent safety.
-- **Multi-Device Watchlist Subsystem**: Users can monitor firmware update status across arbitrary combinations of models and regional variants in the background via `core/watchlist` and `feature/watchlist`, executed via throttled concurrency matrix scans.
+- **Custom OkHttp Download Engine & Streaming Range ZIP Parsing**: The app uses a custom high-performance download engine built directly on OkHttp in `core/download` with pause/resume capabilities, foreground service supervision, Wi-Fi-only constraints, bandwidth throttling, custom download location support, and ZIP64 extra field parsing (0x0001) with 64-bit disk offset alignment and extent safety.
+- **Multi-Device Watchlist Subsystem**: Users can monitor firmware update status across arbitrary combinations of models and regional variants in the background via `core/watchlist` and `feature/watchlist`, executed via throttled concurrency matrix scans, with JSON import/export via the top bar overflow menu.
+- **Hardened Networking & Self-Update Security**: `res/xml/network_security_config.xml` enforces HTTPS-only traffic (`cleartextTrafficPermitted="false"`), while `core/network/AppUpdateSecurity.kt` validates trusted GitHub release URLs, sanitizes downloaded APK filenames, and verifies APK signing certificates against the installed app before installation.
 - **In-Memory Changelog Extraction & Machine Translation**: Remote BBK release notes panels and HTML snippets are fetched, cached in memory, parsed into clean Markdown with Markwon, and translated on demand from Chinese to English via `ota/changelog`.
 - **Decoupled Home Screen Widget & Quick Settings Tile**: Standalone `RemoteViews` widgets (4x2 and 2x2) and a Quick Settings Tile provide at-a-glance status and one-tap OTA checks, decoupled from the Compose UI hierarchy via `OtaStatusStore`.
 - **Offline Bundled JSON Catalog**: 150+ built-in device definitions across OnePlus, Realme, and OPPO are bundled as JSON assets in `devices/` and parsed asynchronously at runtime on `Dispatchers.IO`, supplemented by local user custom devices and favorites in Room.
@@ -252,7 +254,7 @@ feature/watchlist/
 
 Responsibilities:
 
-- browsing and managing watched devices with region variant badges, status chips, and target version tracking (`WatchlistScreen.kt`)
+- browsing and managing watched devices with region variant badges, status chips, target version tracking, and JSON import/export in the top bar overflow menu (`WatchlistScreen.kt`)
 - adding custom devices with model, name, brand, NV identifier, server URL, and multiple region selections (`AddCustomWatchlistDialog.kt`)
 - manual and background trigger of batch matrix scans with per-card progress and error isolation (`WatchlistViewModel.kt`)
 
@@ -432,6 +434,7 @@ feature/settings/
 │     └─ LibrariesScreen.kt
 └─ ui/
    ├─ AppUpdateScreen.kt
+   ├─ CheckIntervalDialog.kt
    ├─ SettingsDialogs.kt
    └─ SettingsScreen.kt
 ```
@@ -439,10 +442,11 @@ feature/settings/
 Responsibilities:
 
 - theme selection (`Holographic`, `Monochrome`, light/dark, dynamic colors, AMOLED black) via `SettingsScreen.kt` and `SettingsDialogs.kt`
-- modern interactive clock interval picker with hour, minute, and live second support for background update checks
+- redesigned check interval cadence selector (15 min – 24 h in 15-minute steps via `CheckIntervalDialog.kt`) for background update checks
+- download management preferences (Wi-Fi-only downloads, bandwidth throttling, and custom download location picker)
 - browser preferences and ARB detection toggle
 - SAF-based import/export of custom device backups
-- app self-updating (`AppUpdateScreen.kt` and `CheckAppUpdateUseCase`)
+- hardened app self-updating (`AppUpdateScreen.kt`, `CheckAppUpdateUseCase`, and `AppUpdateSecurity`)
 - open-source libraries listing (`LibrariesScreen.kt`)
 
 #### `feature/about`
@@ -552,15 +556,15 @@ This package owns shared infrastructure across the application.
 
 Subpackages:
 
-- `common` — utilities (`AnimationUtils`, `Crypto`, `DeviceUtils`, `FormatUtils`, `HapticUtils`, `LocaleHelper`, `Mappers`, `Md5Verifier`, `PermissionHelper`), plus UI card/share generation helpers (`OtaCardGenerator.kt`, `OtaShareHelper.kt`)
+- `common` — utilities (`AnimationUtils`, `Crypto`, `DeviceUtils`, `FormatUtils`, `HapticUtils`, `InAppBrowser`, `LocaleHelper`, `Mappers`, `Md5Verifier`, `OtaUtils`, `PendingOtaDetailsHolder`, `PermissionHelper`), plus UI card/JSON/share generation helpers (`OtaCardGenerator.kt`, `OtaJsonOutputHelper.kt`, `OtaShareHelper.kt`)
 - `database` — Room database setup (`AppDatabase`, `Converters`)
 - `download` — custom OkHttp download engine (`OkHttpDownloadEngine.kt`, `DownloadForegroundService.kt`, `DownloadRecord`, `DownloadListener`, `DownloadStatus`, `DownloadError`)
 - `model` — shared domain models (`AppUpdateInfo`, `Device`, `DownloadInfo`, `OtaError`, `OtaHistoryEntry`, `OtaRequest`, `OtaUpdate`, `RegionVariant`, `WatchlistDevice.kt`)
-- `network` — networking primitives (`AppUpdateDownloader.kt`, `Component`, `CustomOtaRequest`, `Data`, `GitHubUpdater`, `OtaResolver`, `Request.kt`)
+- `network` — networking primitives (`AppUpdateDownloader.kt`, `AppUpdateSecurity.kt`, `Component`, `CustomOtaRequest`, `Data`, `GitHubUpdater`, `OtaResolver`, `Request.kt`)
 - `notifications` — notification helpers (`DownloadNotificationHelper.kt`)
 - `preferences` — datastore preferences (`AppSettingsPreferences.kt`, `ThemePreferences.kt`, `OtaStatusStore.kt`)
 - `receiver` — broadcast receivers (`BootCompletedReceiver.kt`, `DownloadActionReceiver.kt`)
-- `ui` — shared Compose design system (`DialogEffects`, `WavyCircularProgressIndicator`), `components/` (15 reusable composables including `BentoGridLayout`, `EmptyState`, `ErrorState`, `FloatingSearchBar`, `HolographicSurface`, `LoadingState`, `OtaAnimations`, `OtaButton`, `OtaCard`, `OtaDialogs`, `OtaSwitch`, `OtaTextField`, `OtaTopAppBar`, `ProgressSheet`, `WavyProgressComposable`), and `theme/` (`Color`, `HolographicTheme`, `Motion.kt` spring physics, `Shape`, `Theme`, `ThemeMode`, `Type`)
+- `ui` — shared Compose design system (`DialogEffects`, `WavyCircularProgressIndicator`), `components/` (17 reusable composables including `BentoGridLayout`, `EmptyState`, `ErrorState`, `FloatingSearchBar`, `HolographicSurface`, `LoadingState`, `OtaAnimations`, `OtaButton`, `OtaCard`, `OtaDialogs`, `OtaSwitch`, `OtaTextField`, `OtaTopAppBar`, `ProgressSheet`, `ShimmerSkeleton`, `StackListAnimations`, `WavyProgressComposable`), and `theme/` (`Color`, `HolographicTheme`, `Motion.kt` spring physics, `Shape`, `Theme`, `ThemeMode`, `Type` with Fire OS font fallback)
 - `watchlist` — `WatchlistRepository.kt` (atomic DataStore JSON persistence) and `WatchlistScanner.kt` (throttled multi-device matrix scan engine)
 - `worker` — WorkManager workers and schedulers (`DownloadWorker`, `SoftwareUpdateCheckWorker.kt`, `SoftwareUpdateScheduler.kt`)
 
@@ -606,29 +610,31 @@ The resource tree (`app/src/main/res/`) supports comprehensive layout, drawable,
 - **Theming**: Compose `HolographicTheme` and `MaterialKolor` drive dynamic colors, while `values` / `values-night` provide baseline window attributes and splash decor.
 - **Home Screen Widget Layouts & Monet Sync**: `widget_ota_pulse.xml` (4x2) and `widget_ota_pulse_compact.xml` (2x2) with Monet system color resources in `values-v31` / `values-night-v31` and Pure Black AMOLED drawables.
 - **Drawables & Mipmaps**: Density-qualified vector icons, adaptive app icons, and background shapes across `anydpi`, `hdpi` through `xxxhdpi` buckets.
+- **Security Config**: `xml/network_security_config.xml` enforces HTTPS-only network traffic (`cleartextTrafficPermitted="false"`).
 
 ## Testing Reality
 
-Automated tests cover shared utilities, data parsers, network payloads, search logic, changelog parsing, translation, watchlist operations, animations, and core primitives:
+Automated tests cover shared utilities, logging/crash handling, data parsers, network payloads, search logic, changelog parsing, translation, watchlist operations, animations, and core primitives:
 
-- **Unit tests (`app/src/test/java/`)** — 17 suites:
+- **Unit tests (`app/src/test/java/`)** — 18 suites:
   1. `ExampleUnitTest.kt` — Baseline sanity check
-  2. `catalog/repository/DeviceCatalogParserTest.kt` — Device JSON parsing, model integrity, and region validation
-  3. `core/common/OtaUtilsTest.kt` — Region resolution, query parameter mapping, and URL validation
-  4. `core/network/ColorOs17SupportTest.kt` — ColorOS 17 / Android 17 branch payload verification
-  5. `core/preferences/OtaStatusStoreTest.kt` — Widget and Quick Settings Tile preference persistence, serialization, and state broadcast
-  6. `core/ui/theme/OtaPulseMotionTest.kt` — Motion specifications, spring animations, and easing curves
-  7. `core/watchlist/WatchlistRepositoryTest.kt` — Watchlist persistence, device addition/removal, and update state tracking
-  8. `feature/history/HistorySearchFilterTest.kt` — Search query filtering, fuzzy matches, and query canonicalization
-  9. `navigation/NavigationAnimationsTest.kt` — Enter/exit route transition specs and predictive pop transition overrides
-  10. `ota/changelog/OtaChangelogFetcherTest.kt` — Asynchronous remote changelog fetching and in-memory cache validation
-  11. `ota/changelog/OtaChangelogParserTest.kt` — BBK HTML panel and release notes parsing into clean Markdown
-  12. `ota/changelog/OtaTranslatorTest.kt` — Chinese to English translation parsing, escaping, and fallback handling
-  13. `ota/utils/BsDiffApplierTest.kt` — Differential patch application and boundary safety checks
-  14. `ota/zip/ZipRemoteParserTest.kt` — ZIP64 extra field parsing, central directory offsets, and buffer boundary validation
-  15. `util/CryptoTest.kt` — AES cryptographic routines and decryption bounds
-  16. `util/FormatUtilsTest.kt` — Data size formatting, timestamp parsing, and string transformations
-  17. `util/RequestTest.kt` — OTA request serialization and response body error tolerance
+  2. `app/LoggingAndCrashTest.kt` — Logging initialization and uncaught crash handling verification
+  3. `catalog/repository/DeviceCatalogParserTest.kt` — Device JSON parsing, model integrity, and region validation
+  4. `core/common/OtaUtilsTest.kt` — Region resolution, query parameter mapping, and URL validation
+  5. `core/network/ColorOs17SupportTest.kt` — ColorOS 17 / Android 17 branch payload verification
+  6. `core/preferences/OtaStatusStoreTest.kt` — Widget and Quick Settings Tile preference persistence, serialization, and state broadcast
+  7. `core/ui/theme/OtaPulseMotionTest.kt` — Motion specifications, spring animations, and easing curves
+  8. `core/watchlist/WatchlistRepositoryTest.kt` — Watchlist persistence, device addition/removal, and update state tracking
+  9. `feature/history/HistorySearchFilterTest.kt` — Search query filtering, fuzzy matches, and query canonicalization
+  10. `navigation/NavigationAnimationsTest.kt` — Enter/exit route transition specs and predictive pop transition overrides
+  11. `ota/changelog/OtaChangelogFetcherTest.kt` — Asynchronous remote changelog fetching and in-memory cache validation
+  12. `ota/changelog/OtaChangelogParserTest.kt` — BBK HTML panel and release notes parsing into clean Markdown
+  13. `ota/changelog/OtaTranslatorTest.kt` — Chinese to English translation parsing, escaping, and fallback handling
+  14. `ota/utils/BsDiffApplierTest.kt` — Differential patch application and boundary safety checks
+  15. `ota/zip/ZipRemoteParserTest.kt` — ZIP64 extra field parsing, central directory offsets, and buffer boundary validation
+  16. `util/CryptoTest.kt` — AES cryptographic routines and decryption bounds
+  17. `util/FormatUtilsTest.kt` — Data size formatting, timestamp parsing, and string transformations
+  18. `util/RequestTest.kt` — OTA request serialization and response body error tolerance
 - **Instrumented tests (`app/src/androidTest/java/`)**:
   - `ExampleInstrumentedTest.kt` — Android package context verification
 
@@ -636,26 +642,26 @@ Automated tests cover shared utilities, data parsers, network payloads, search l
 
 The following files carry substantial layout, dialog, and business logic, and represent candidates for continued modularization:
 
-1. **`ManualQueryScreen.kt` (62.5 KB)**: Handles comprehensive manual parameters, region drop-downs, validation, state preservation, and direct JSON sharing.
-2. **`SettingsDialogs.kt` (61.2 KB)**: Complex preference dialogs including interactive modern clock interval picker with hour, minute, and live seconds support.
-3. **`WatchlistScreen.kt` (60.9 KB)**: Multi-device watchlist grid/list, region chips, scan triggers, error states, and contextual actions.
-4. **`AboutScreen.kt` (58.5 KB)**: Rich presentation of developer cards, project information, changelogs, and donation links.
-5. **`HomeUpdateScreen.kt` (56.7 KB)**: Device discovery card, SoC details, animations, equalized build type & region spec cards, and update status cards.
-6. **`ArbCheckerScreen.kt` (53.3 KB)**: Anti-Rollback index inspection, ELF header verification, and danger warning displays.
-7. **`OtaDetailsSheet.kt` (53.2 KB)**: Deep OTA metadata presentation, changelog card hosting, partition selector, and unified action controls.
-8. **`DownloadsScreen.kt` (49.6 KB)**: Download progress cards, pause/resume actions, retry states, and delete confirmations.
-9. **`DeviceCatalogScreen.kt` (47.4 KB)**: Searchable/filterable device grid, category tabs, and favorite toggles.
-10. **`SettingsScreen.kt` (44.9 KB)**: Preference categories, theme switches, backup import/export, and dialog hooks.
-11. **`HistoryScreen.kt` (43.7 KB)**: Searchable history list, swipe actions, filter chips, and re-query actions.
-12. **`PartitionExtractionScreen.kt` (42.2 KB)**: Manifest inspection and selective partition extraction controls.
-13. **`AddDeviceScreen.kt` (32.8 KB)**: Custom device entry form with validation and region definitions.
-14. **`LocalOtaAccess.kt` (32.5 KB)**: Local storage access routines and SAF file bindings.
-15. **`AddCustomWatchlistDialog.kt` (32.1 KB)**: Multi-region custom watchlist device entry dialog.
-16. **`OtaToolsViewModel.kt` (30.8 KB)**: State coordination for all OTA tool operations.
-17. **`OtaPulseApp.kt` (25.4 KB)**: Root scaffold, expandable pill bottom navigation bar, dynamic insets, and state preservation.
-18. **`OkHttpDownloadEngine.kt` (25.0 KB) & `DownloadManager.kt` (24.4 KB)**: Range requests, file stream safety, storage paths, atomic state updates, and notification synchronization.
-19. **`OtaChangelogCard.kt` (21.1 KB)**: Markwon rendering, markdown syntax styling, translation toggling, and copy actions.
-20. **`OtaAppWidgetProvider.kt` (18.2 KB)**: RemoteViews management, responsive widget updates, Monet dynamic color styling, and check triggers.
+1. **`ManualQueryScreen.kt` (64.9 KB)**: Handles comprehensive manual parameters, region drop-downs, validation, state preservation, and direct JSON sharing.
+2. **`WatchlistScreen.kt` (64.4 KB)**: Multi-device watchlist grid/list, region chips, scan triggers, import/export actions, error states, and contextual actions.
+3. **`HomeUpdateScreen.kt` (62.8 KB)**: Device discovery card, SoC details, animations, equalized build type & region spec cards, and update status cards.
+4. **`AboutScreen.kt` (57.0 KB)**: Rich presentation of developer cards, project information, changelogs, and donation links.
+5. **`ArbCheckerScreen.kt` (55.4 KB)**: Anti-Rollback index inspection, ELF header verification, and danger warning displays.
+6. **`OtaDetailsSheet.kt` (53.2 KB)**: Deep OTA metadata presentation, changelog card hosting, partition selector, and unified action controls.
+7. **`SettingsScreen.kt` (51.1 KB)**: Preference categories, theme switches, download preferences, backup import/export, and dialog hooks.
+8. **`DownloadsScreen.kt` (50.8 KB)**: Download progress cards, pause/resume actions, retry states, and delete confirmations.
+9. **`DeviceCatalogScreen.kt` (48.6 KB)**: Searchable/filterable device grid, category tabs, and favorite toggles.
+10. **`HistoryScreen.kt` (43.8 KB)**: Searchable history list, swipe actions, filter chips, and re-query actions.
+11. **`PartitionExtractionScreen.kt` (43.2 KB)**: Manifest inspection, selective partition extraction controls, and bottom extraction status card with auto-scroll.
+12. **`AddDeviceScreen.kt` (33.6 KB)**: Custom device entry form with validation and region definitions.
+13. **`LocalOtaAccess.kt` (32.7 KB)**: Local storage access routines and SAF file bindings.
+14. **`AddCustomWatchlistDialog.kt` (32.1 KB)**: Multi-region custom watchlist device entry dialog.
+15. **`OtaToolsViewModel.kt` (30.8 KB)**: State coordination for all OTA tool operations.
+16. **`OkHttpDownloadEngine.kt` (28.4 KB) & `DownloadManager.kt` (27.5 KB)**: Range requests, file stream safety, storage paths, bandwidth throttling, atomic state updates, and notification synchronization.
+17. **`InAppBrowserScreen.kt` (26.0 KB)**: Hardened Compose WebView browser with desktop-mode toggle and share/copy controls.
+18. **`OtaPulseApp.kt` (25.7 KB)**: Root scaffold, expandable pill bottom navigation bar, dynamic insets, and state preservation.
+19. **`SettingsDialogs.kt` (24.5 KB) & `CheckIntervalDialog.kt` (20.9 KB)**: Preference dialogs and background check cadence selection.
+20. **`AppUpdateScreen.kt` (23.3 KB) & `OtaChangelogCard.kt` (21.1 KB)**: Self-update presentation with signature verification and Markwon changelog rendering with translation toggling.
 
 ## Placement Rules
 
