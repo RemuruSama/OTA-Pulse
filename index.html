@@ -305,8 +305,8 @@
             max-width: 1280px;
             margin-left: auto;
             margin-right: auto;
-            padding-left: 24px;
-            padding-right: 24px;
+            padding-left: clamp(16px, 3vw, 24px);
+            padding-right: clamp(16px, 3vw, 24px);
             position: relative;
             z-index: 10;
         }
@@ -603,23 +603,33 @@
         }
 
         .mobile-menu-drawer {
-            display: none;
+            display: flex;
             position: absolute;
             top: 74px;
             left: 16px;
             right: 16px;
-            background: var(--bg-surface);
+            background: var(--bg-glass);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
             border: 1px solid var(--border-card);
             border-radius: var(--radius-lg);
-            padding: 16px;
+            padding: 14px;
             box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
             flex-direction: column;
-            gap: 8px;
+            gap: 6px;
             z-index: 99;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transform: translateY(-10px) scale(0.98);
+            transition: opacity 0.25s var(--ease-out), transform 0.25s var(--ease-out), visibility 0.25s;
         }
 
         .mobile-menu-drawer.open {
-            display: flex;
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+            transform: translateY(0) scale(1);
         }
 
         .mobile-menu-drawer a {
@@ -638,8 +648,8 @@
            HERO SECTION
            ========================================================================== */
         .hero-section {
-            padding-top: 150px;
-            padding-bottom: 90px;
+            padding-top: clamp(96px, 14vw, 150px);
+            padding-bottom: clamp(44px, 8vw, 90px);
             position: relative;
             overflow: hidden;
         }
@@ -721,12 +731,12 @@
 
         .hero-title {
             font-family: var(--font-display);
-            font-size: 4rem;
+            font-size: clamp(2rem, 5.2vw, 4rem);
             font-weight: 900;
-            line-height: 1.05;
+            line-height: 1.08;
             letter-spacing: -0.035em;
             color: var(--text-primary);
-            margin-bottom: 24px;
+            margin-bottom: clamp(16px, 2.5vw, 24px);
         }
 
         .text-gradient {
@@ -737,10 +747,10 @@
         }
 
         .hero-desc {
-            font-size: 1.18rem;
+            font-size: clamp(0.95rem, 1.5vw, 1.18rem);
             color: var(--text-secondary);
             line-height: 1.65;
-            margin-bottom: 36px;
+            margin-bottom: clamp(22px, 3.5vw, 36px);
             max-width: 580px;
         }
 
@@ -1194,7 +1204,7 @@
         .section-header {
             text-align: center;
             max-width: 680px;
-            margin: 0 auto 56px auto;
+            margin: 0 auto clamp(32px, 5vw, 56px) auto;
         }
 
         .section-tag {
@@ -1210,16 +1220,16 @@
 
         .section-title {
             font-family: var(--font-display);
-            font-size: 2.75rem;
+            font-size: clamp(1.75rem, 3.6vw, 2.75rem);
             font-weight: 900;
             letter-spacing: -0.03em;
             line-height: 1.15;
             color: var(--text-primary);
-            margin-bottom: 16px;
+            margin-bottom: clamp(10px, 2vw, 16px);
         }
 
         .section-desc {
-            font-size: 1.05rem;
+            font-size: clamp(0.9rem, 1.4vw, 1.05rem);
             color: var(--text-secondary);
             line-height: 1.6;
         }
@@ -1230,17 +1240,17 @@
            BENTO GRID ARCHITECTURE
            ========================================================================== */
         .bento-section {
-            padding: 90px 0;
+            padding: clamp(44px, 7vw, 90px) 0;
         }
 
         .bento-grid {
             display: grid;
             grid-template-columns: repeat(12, 1fr);
-            gap: 24px;
+            gap: clamp(14px, 2vw, 24px);
         }
 
         .bento-card {
-            padding: 36px;
+            padding: clamp(18px, 3vw, 36px);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -1328,7 +1338,7 @@
            3D PERSPECTIVE SCREENSHOT SHOWCASE & LIGHTBOX
            ========================================================================== */
         .showcase-section {
-            padding: 90px 0;
+            padding: clamp(44px, 7vw, 90px) 0;
             background: rgba(255, 255, 255, 0.015);
             border-top: 1px solid var(--border-subtle);
             border-bottom: 1px solid var(--border-subtle);
@@ -1340,10 +1350,11 @@
             position: relative;
             width: 100%;
             max-width: 980px;
-            height: 600px;
+            height: clamp(360px, 62vw, 600px);
             margin: 0 auto;
             perspective: 1200px;
             transform-style: preserve-3d;
+            touch-action: pan-y;
         }
 
         .carousel-card {
@@ -1584,11 +1595,12 @@
            COMPARISON MATRIX
            ========================================================================== */
         .compare-section {
-            padding: 90px 0;
+            padding: clamp(44px, 7vw, 90px) 0;
         }
 
         .compare-table-wrapper {
             overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
             border-radius: var(--radius-xl);
             border: 1px solid var(--border-card);
             background: var(--bg-card);
@@ -1917,7 +1929,7 @@
            FAQ ACCORDION
            ========================================================================== */
         .faq-section {
-            padding: 90px 0;
+            padding: clamp(44px, 7vw, 90px) 0;
         }
 
         .faq-accordion {
@@ -1942,6 +1954,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 12px;
             font-family: var(--font-display);
             font-size: 1.12rem;
             font-weight: 700;
@@ -1949,12 +1962,15 @@
             text-align: left;
         }
 
-        .faq-question i {
+        .faq-question i,
+        .faq-question svg {
             color: var(--brand-primary);
-            transition: transform 0.3s ease;
+            transition: transform 0.35s var(--ease-out);
+            flex-shrink: 0;
         }
 
-        .faq-item.open .faq-question i {
+        .faq-item.open .faq-question i,
+        .faq-item.open .faq-question svg {
             transform: rotate(180deg);
         }
 
@@ -1969,7 +1985,7 @@
         }
 
         .faq-item.open .faq-answer {
-            max-height: 240px;
+            max-height: 520px;
             padding-bottom: 22px;
         }
 
@@ -1988,6 +2004,7 @@
             pointer-events: none;
             transform: translateY(120px);
             opacity: 0;
+            will-change: transform, opacity;
             transition: transform 0.4s var(--ease-out), opacity 0.4s var(--ease-out);
         }
 
@@ -2145,15 +2162,24 @@
            RESPONSIVE BREAKPOINTS (MOBILE & TABLET OPTIMIZATIONS)
            ========================================================================== */
         @media (max-width: 1024px) {
+            .navbar {
+                height: 58px;
+                padding: 0 14px;
+            }
+            .nav-links {
+                gap: 2px;
+            }
+            .nav-item {
+                padding: 6px 10px;
+                font-size: 0.8rem;
+            }
             .hero-grid {
                 grid-template-columns: 1fr;
                 text-align: center;
+                gap: 36px;
             }
             .hero-content {
                 align-items: center;
-            }
-            .hero-title {
-                font-size: 3.25rem;
             }
             .hero-actions {
                 justify-content: center;
@@ -2405,14 +2431,32 @@
                 padding: 44px 0;
             }
             .carousel-stage {
-                height: 400px;
+                height: clamp(350px, 95vw, 420px);
             }
             .carousel-card {
-                width: 185px;
+                width: clamp(160px, 44vw, 195px);
+                border-radius: 28px;
             }
+            .carousel-card img {
+                border-radius: 24px;
+            }
+            .carousel-nav-btn {
+                width: 38px;
+                height: 38px;
+            }
+            .nav-prev { left: 8px; }
+            .nav-next { right: 8px; }
             .carousel-card .caption-tag {
                 font-size: 0.72rem;
                 padding: 4px 10px;
+            }
+            .ambient-glow {
+                filter: blur(80px);
+                opacity: 0.45;
+            }
+            .glass-panel {
+                backdrop-filter: blur(16px) saturate(160%);
+                -webkit-backdrop-filter: blur(16px) saturate(160%);
             }
 
             /* 8. Workflow */
@@ -2627,8 +2671,51 @@
             .device-screen {
                 border-radius: 27px;
             }
+            .carousel-nav-btn {
+                width: 34px;
+                height: 34px;
+            }
+            .lightbox-img-wrapper img {
+                max-height: 70vh;
+                max-width: 92vw;
+            }
             .dock-sub {
                 font-size: 0.62rem;
+            }
+        }
+
+        /* Touch Devices: Disable hover-only pointer rays & sticky hover lifts */
+        @media (hover: none), (pointer: coarse) {
+            .luminous-follower {
+                display: none !important;
+            }
+            .glass-panel:hover {
+                transform: none;
+                box-shadow: var(--shadow-card), var(--luminous-specular);
+            }
+            .glass-panel:hover::after {
+                opacity: 0;
+            }
+            .btn-primary:hover,
+            .btn-secondary:hover,
+            .action-icon-btn:hover {
+                transform: none;
+            }
+        }
+
+        /* Accessibility: Respect Reduced Motion Preferences */
+        @media (prefers-reduced-motion: reduce) {
+            html {
+                scroll-behavior: auto;
+            }
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+            }
+            .reveal {
+                opacity: 1 !important;
+                transform: none !important;
             }
         }
     </style>
@@ -3518,25 +3605,50 @@
         const mobileMenuBtn = document.getElementById('mobile-menu-btn');
         const mobileDrawer = document.getElementById('mobile-menu-drawer');
 
-        mobileMenuBtn?.addEventListener('click', () => {
-            mobileDrawer?.classList.toggle('open');
+        function setMobileMenuOpen(isOpen) {
+            if (!mobileDrawer) return;
+            mobileDrawer.classList.toggle('open', isOpen);
+            mobileMenuBtn?.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        }
+
+        mobileMenuBtn?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = mobileDrawer?.classList.contains('open');
+            setMobileMenuOpen(!isOpen);
         });
 
         mobileDrawer?.querySelectorAll('a').forEach(a => {
-            a.addEventListener('click', () => {
-                mobileDrawer.classList.remove('open');
-            });
+            a.addEventListener('click', () => setMobileMenuOpen(false));
         });
 
-        // 4. Scroll Observer for Floating Bottom Dock
-        const bottomDock = document.getElementById('bottom-dock');
-        window.addEventListener('scroll', () => {
-            if (window.scrollY > 380) {
-                bottomDock?.classList.add('visible');
-            } else {
-                bottomDock?.classList.remove('visible');
+        document.addEventListener('click', (e) => {
+            if (mobileDrawer?.classList.contains('open') && !mobileDrawer.contains(e.target) && !mobileMenuBtn?.contains(e.target)) {
+                setMobileMenuOpen(false);
             }
         });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && mobileDrawer?.classList.contains('open')) {
+                setMobileMenuOpen(false);
+            }
+        });
+
+        // 4. Scroll Observer for Floating Bottom Dock (rAF-throttled & passive)
+        const bottomDock = document.getElementById('bottom-dock');
+        let dockScrollTicking = false;
+        window.addEventListener('scroll', () => {
+            if (!dockScrollTicking) {
+                dockScrollTicking = true;
+                requestAnimationFrame(() => {
+                    if (window.scrollY > 380) {
+                        bottomDock?.classList.add('visible');
+                    } else {
+                        bottomDock?.classList.remove('visible');
+                    }
+                    dockScrollTicking = false;
+                });
+            }
+        }, { passive: true });
 
         // 5. Scroll Reveal IntersectionObserver
         const reveals = document.querySelectorAll('.reveal');
@@ -3937,7 +4049,8 @@
         });
 
         // 13. Living Flow Interaction Engine (ColorOS 17 & OxygenOS 15 Design Language)
-        // A. Dynamic Luminous Light Pointer Tracking on Crystalline Glass Panels
+        // A. Dynamic Luminous Light Pointer Tracking on Crystalline Glass Panels (Fine pointer only)
+        const hasFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
         const follower = document.getElementById('luminous-follower');
         let mouseX = window.innerWidth / 2;
         let mouseY = window.innerHeight / 2;
@@ -3945,14 +4058,16 @@
         let targetY = mouseY;
         let isMoving = false;
 
-        window.addEventListener('pointermove', (e) => {
-            targetX = e.clientX;
-            targetY = e.clientY;
-            if (!isMoving) {
-                isMoving = true;
-                requestAnimationFrame(updateLuminousFollower);
-            }
-        }, { passive: true });
+        if (hasFinePointer) {
+            window.addEventListener('pointermove', (e) => {
+                targetX = e.clientX;
+                targetY = e.clientY;
+                if (!isMoving) {
+                    isMoving = true;
+                    requestAnimationFrame(updateLuminousFollower);
+                }
+            }, { passive: true });
+        }
 
         function updateLuminousFollower() {
             mouseX += (targetX - mouseX) * 0.18;
@@ -3968,16 +4083,18 @@
         }
 
         // B. Living Specular Highlights on Hovering Panels
-        const livingCards = document.querySelectorAll('.glass-panel, .metric-card, .bento-card, .workflow-card, .creator-card');
-        livingCards.forEach(card => {
-            card.addEventListener('pointermove', (e) => {
-                const rect = card.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-                card.style.setProperty('--mouse-x', `${x}px`);
-                card.style.setProperty('--mouse-y', `${y}px`);
-            }, { passive: true });
-        });
+        if (hasFinePointer) {
+            const livingCards = document.querySelectorAll('.glass-panel, .metric-card, .bento-card, .workflow-card, .creator-card');
+            livingCards.forEach(card => {
+                card.addEventListener('pointermove', (e) => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    card.style.setProperty('--mouse-x', `${x}px`);
+                    card.style.setProperty('--mouse-y', `${y}px`);
+                }, { passive: true });
+            });
+        }
 
         // C. Flexible Feedback: Tactile Living Ripple on Interactive Elements
         const interactiveElements = document.querySelectorAll('.btn-primary, .btn-secondary, .btn-black, .action-icon-btn, .proof-pill, .status-badge');
