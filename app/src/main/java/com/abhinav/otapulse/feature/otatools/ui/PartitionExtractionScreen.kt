@@ -2,6 +2,7 @@ package com.abhinav.otapulse.feature.otatools.ui
 
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.LaunchedEffect
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -128,6 +129,14 @@ fun PartitionExtractionScreen(
 
     val isExtracting = (uiState.isStartingExtraction && activeWorkId == null) ||
             (workInfo != null && workInfo?.state != WorkInfo.State.CANCELLED && workInfo?.state != WorkInfo.State.FAILED && workInfo?.state != WorkInfo.State.SUCCEEDED)
+
+    val showExtractionStatus = activeWorkId != null || uiState.isStartingExtraction
+    LaunchedEffect(showExtractionStatus) {
+        if (showExtractionStatus) {
+            kotlinx.coroutines.delay(120L)
+            listState.animateScrollToItem(3)
+        }
+    }
 
     val extractionProgress: Int? = remember(isExtracting, workInfo) {
         when {
@@ -272,9 +281,271 @@ fun PartitionExtractionScreen(
                 }
             }
 
+
+            // Section 1: URL Input
+            item {
+                StaggeredItem(visible = showSections, index = 1) {
+                    OtaCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Link,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(R.string.partition_extraction_url_label),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+
+                        OtaTextField(
+                            value = inputUrl,
+                            onValueChange = { inputUrl = it },
+                            label = { Text(stringResource(R.string.partition_extraction_url_placeholder)) },
+                            placeholder = { Text("https://gaota-gl.realme.com/...") },
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            trailingIcon = {
+                                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                                    Box(modifier = Modifier.padding(end = 12.dp)) {
+                                        if (inputUrl.isNotEmpty()) {
+                                            IconButton(
+                                                onClick = {
+                                                    view.haptic(HapticType.CLICK)
+                                                    inputUrl = ""
+                                                },
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Close,
+                                                    contentDescription = stringResource(R.string.clear_url),
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        } else {
+                                            IconButton(
+                                                onClick = {
+                                                    view.haptic(HapticType.CLICK)
+                                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                                    val clipData = clipboard.primaryClip
+                                                    if (clipData != null && clipData.itemCount > 0) {
+                                                        inputUrl = clipData.getItemAt(0).text.toString()
+                                                        Toast.makeText(context, context.getString(R.string.toast_link_pasted), Toast.LENGTH_SHORT).show()
+                                                    } else {
+                                                        Toast.makeText(context, context.getString(R.string.toast_clipboard_empty), Toast.LENGTH_SHORT).show()
+                                                    }
+                                                },
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = ImageVector.vectorResource(id = R.drawable.ic_paste_stroke),
+                                                    contentDescription = stringResource(R.string.paste_url),
+                                                    modifier = Modifier.size(20.dp),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        )
+
+                        val isUrlFetching = uiState.isFetchingPartitions && uiState.fetchingSource == inputUrl.trim()
+                        OtaPrimaryButton(
+                            text = if (isUrlFetching) "Fetching Partitions..." else stringResource(R.string.partition_extraction_load_url_btn),
+                            icon = if (isUrlFetching) null else Icons.Rounded.Search,
+                            isLoading = isUrlFetching,
+                            onClick = {
+                                view.haptic(HapticType.CLICK)
+                                val trimmed = inputUrl.trim()
+                                if (trimmed.isBlank()) {
+                                    Toast.makeText(context, context.getString(R.string.toast_paste_ota_url_first), Toast.LENGTH_SHORT).show()
+                                    return@OtaPrimaryButton
+                                }
+                                val guessName = guessVersionNameFromUrl(trimmed)
+                                viewModel.fetchExtractablePartitions(
+                                    source = trimmed,
+                                    versionName = guessName,
+                                    sourceLabel = "Full OTA URL"
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+        }
+
+            // Section 2: Local ZIP File
+            item {
+                StaggeredItem(visible = showSections, index = 2) {
+                    OtaCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FolderZip,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(R.string.partition_extraction_local_zip_title),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+
+                        if (selectedLocalUri == null) {
+                            // Sleek Interactive Dropzone Box when no file is chosen
+                            Surface(
+                                onClick = {
+                                    view.haptic(HapticType.CLICK)
+                                    pickLocalZipLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(26.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(54.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.UploadFile,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.secondary,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "Tap to pick local OTA .zip file",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Supports payload.bin inside full or incremental recovery ZIPs",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        } else {
+                            // Sleek Selected File Preview Card (clickable to change or clear via X)
+                            Surface(
+                                onClick = {
+                                    view.haptic(HapticType.CLICK)
+                                    pickLocalZipLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+                                },
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = selectedLocalName.ifBlank { "Selected ZIP Package" },
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "Tap to pick a different file",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.secondary
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            view.haptic(HapticType.CLICK)
+                                            selectedLocalUri = null
+                                            selectedLocalName = ""
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = stringResource(R.string.partition_remove_file_cd),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+
+                            val isLocalFetching = uiState.isFetchingPartitions && uiState.fetchingSource == selectedLocalUri?.toString()
+                            OtaPrimaryButton(
+                                text = if (isLocalFetching) "Scanning Partitions..." else stringResource(R.string.partition_extraction_load_local_btn),
+                                icon = if (isLocalFetching) null else Icons.Rounded.Search,
+                                isLoading = isLocalFetching,
+                                onClick = {
+                                    view.haptic(HapticType.CLICK)
+                                    val uri = selectedLocalUri
+                                    if (uri == null) {
+                                        Toast.makeText(context, context.getString(R.string.toast_choose_local_zip_first), Toast.LENGTH_SHORT).show()
+                                        return@OtaPrimaryButton
+                                    }
+                                    viewModel.fetchExtractablePartitions(
+                                        source = uri.toString(),
+                                        versionName = selectedLocalName.ifBlank { "Local OTA" },
+                                        sourceLabel = selectedLocalName.ifBlank { "Local OTA ZIP" }
+                                    )
+                                },
+                                enabled = selectedLocalUri != null,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+            }
             if (activeWorkId != null || uiState.isStartingExtraction) {
                 item {
-                    StaggeredItem(visible = showSections, index = 1) {
+                    StaggeredItem(visible = showSections, index = 3) {
                         OtaCard(modifier = Modifier.fillMaxWidth()) {
                         Column(
                             modifier = Modifier
@@ -477,268 +748,6 @@ fun PartitionExtractionScreen(
                                     )
                                 }
                             }
-                        }
-                    }
-                }
-            }
-        }
-
-            // Section 1: URL Input
-            item {
-                StaggeredItem(visible = showSections, index = if (activeWorkId != null || uiState.isStartingExtraction) 2 else 1) {
-                    OtaCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Link,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = stringResource(R.string.partition_extraction_url_label),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-
-                        OtaTextField(
-                            value = inputUrl,
-                            onValueChange = { inputUrl = it },
-                            label = { Text(stringResource(R.string.partition_extraction_url_placeholder)) },
-                            placeholder = { Text("https://gaota-gl.realme.com/...") },
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            trailingIcon = {
-                                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-                                    Box(modifier = Modifier.padding(end = 12.dp)) {
-                                        if (inputUrl.isNotEmpty()) {
-                                            IconButton(
-                                                onClick = {
-                                                    view.haptic(HapticType.CLICK)
-                                                    inputUrl = ""
-                                                },
-                                                modifier = Modifier.size(32.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Close,
-                                                    contentDescription = stringResource(R.string.clear_url),
-                                                    modifier = Modifier.size(20.dp),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        } else {
-                                            IconButton(
-                                                onClick = {
-                                                    view.haptic(HapticType.CLICK)
-                                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                    val clipData = clipboard.primaryClip
-                                                    if (clipData != null && clipData.itemCount > 0) {
-                                                        inputUrl = clipData.getItemAt(0).text.toString()
-                                                        Toast.makeText(context, context.getString(R.string.toast_link_pasted), Toast.LENGTH_SHORT).show()
-                                                    } else {
-                                                        Toast.makeText(context, context.getString(R.string.toast_clipboard_empty), Toast.LENGTH_SHORT).show()
-                                                    }
-                                                },
-                                                modifier = Modifier.size(32.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = ImageVector.vectorResource(id = R.drawable.ic_paste_stroke),
-                                                    contentDescription = stringResource(R.string.paste_url),
-                                                    modifier = Modifier.size(20.dp),
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        )
-
-                        val isUrlFetching = uiState.isFetchingPartitions && uiState.fetchingSource == inputUrl.trim()
-                        OtaPrimaryButton(
-                            text = if (isUrlFetching) "Fetching Partitions..." else stringResource(R.string.partition_extraction_load_url_btn),
-                            icon = if (isUrlFetching) null else Icons.Rounded.Search,
-                            isLoading = isUrlFetching,
-                            onClick = {
-                                view.haptic(HapticType.CLICK)
-                                val trimmed = inputUrl.trim()
-                                if (trimmed.isBlank()) {
-                                    Toast.makeText(context, context.getString(R.string.toast_paste_ota_url_first), Toast.LENGTH_SHORT).show()
-                                    return@OtaPrimaryButton
-                                }
-                                val guessName = guessVersionNameFromUrl(trimmed)
-                                viewModel.fetchExtractablePartitions(
-                                    source = trimmed,
-                                    versionName = guessName,
-                                    sourceLabel = "Full OTA URL"
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-        }
-
-            // Section 2: Local ZIP File
-            item {
-                StaggeredItem(visible = showSections, index = if (activeWorkId != null || uiState.isStartingExtraction) 3 else 2) {
-                    OtaCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.FolderZip,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = stringResource(R.string.partition_extraction_local_zip_title),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-
-                        if (selectedLocalUri == null) {
-                            // Sleek Interactive Dropzone Box when no file is chosen
-                            Surface(
-                                onClick = {
-                                    view.haptic(HapticType.CLICK)
-                                    pickLocalZipLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
-                                },
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.35f),
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(26.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(54.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.UploadFile,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.size(28.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = "Tap to pick local OTA .zip file",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Supports payload.bin inside full or incremental recovery ZIPs",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        } else {
-                            // Sleek Selected File Preview Card (clickable to change or clear via X)
-                            Surface(
-                                onClick = {
-                                    view.haptic(HapticType.CLICK)
-                                    pickLocalZipLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
-                                },
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = selectedLocalName.ifBlank { "Selected ZIP Package" },
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "Tap to pick a different file",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.secondary
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            view.haptic(HapticType.CLICK)
-                                            selectedLocalUri = null
-                                            selectedLocalName = ""
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = stringResource(R.string.partition_remove_file_cd),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-
-                            val isLocalFetching = uiState.isFetchingPartitions && uiState.fetchingSource == selectedLocalUri?.toString()
-                            OtaPrimaryButton(
-                                text = if (isLocalFetching) "Scanning Partitions..." else stringResource(R.string.partition_extraction_load_local_btn),
-                                icon = if (isLocalFetching) null else Icons.Rounded.Search,
-                                isLoading = isLocalFetching,
-                                onClick = {
-                                    view.haptic(HapticType.CLICK)
-                                    val uri = selectedLocalUri
-                                    if (uri == null) {
-                                        Toast.makeText(context, context.getString(R.string.toast_choose_local_zip_first), Toast.LENGTH_SHORT).show()
-                                        return@OtaPrimaryButton
-                                    }
-                                    viewModel.fetchExtractablePartitions(
-                                        source = uri.toString(),
-                                        versionName = selectedLocalName.ifBlank { "Local OTA" },
-                                        sourceLabel = selectedLocalName.ifBlank { "Local OTA ZIP" }
-                                    )
-                                },
-                                enabled = selectedLocalUri != null,
-                                modifier = Modifier.fillMaxWidth()
-                            )
                         }
                     }
                 }
