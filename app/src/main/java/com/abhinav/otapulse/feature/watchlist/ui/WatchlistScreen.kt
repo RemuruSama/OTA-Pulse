@@ -61,6 +61,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.NotificationsPaused
@@ -72,6 +73,8 @@ import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -473,26 +476,8 @@ fun WatchlistContent(
                 scrollBehavior = scrollBehavior,
                 onNavigateBack = onNavigateBack,
                 actions = {
-                    IconButton(onClick = {
-                        view.haptic(HapticType.CLICK)
-                        exportLauncher.launch("watchlist_backup.json")
-                    }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Upload,
-                            contentDescription = "Export Watchlist",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    IconButton(onClick = {
-                        view.haptic(HapticType.CLICK)
-                        importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
-                    }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Download,
-                            contentDescription = "Import Watchlist",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    var showOverflowMenu by remember { mutableStateOf(false) }
+
                     IconButton(onClick = {
                         view.haptic(HapticType.CLICK)
                         onShowInfoDialog()
@@ -502,6 +487,52 @@ fun WatchlistContent(
                             contentDescription = "Watchlist Guide",
                             tint = MaterialTheme.colorScheme.primary
                         )
+                    }
+
+                    Box {
+                        IconButton(onClick = {
+                            view.haptic(HapticType.CLICK)
+                            showOverflowMenu = true
+                        }) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = "More options",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showOverflowMenu,
+                            onDismissRequest = { showOverflowMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Export Watchlist") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Upload,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    view.haptic(HapticType.CLICK)
+                                    showOverflowMenu = false
+                                    exportLauncher.launch("watchlist_backup.json")
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Import Watchlist") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Download,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = {
+                                    view.haptic(HapticType.CLICK)
+                                    showOverflowMenu = false
+                                    importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+                                }
+                            )
+                        }
                     }
                 }
             )
