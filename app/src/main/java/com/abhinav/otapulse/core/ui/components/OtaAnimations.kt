@@ -24,7 +24,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import com.abhinav.otapulse.core.ui.theme.LocalReduceMotion
 import com.abhinav.otapulse.core.ui.theme.OtaPulseMotion
 
@@ -38,16 +40,20 @@ import com.abhinav.otapulse.core.ui.theme.OtaPulseMotion
 fun StaggeredItem(
     visible: Boolean,
     index: Int,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     if (LocalReduceMotion.current) {
         if (visible) {
-            content()
+            Box(modifier = modifier) {
+                content()
+            }
         }
         return
     }
     AnimatedVisibility(
         visible = visible,
+        modifier = modifier,
         enter = fadeIn(
             animationSpec = tween(
                 durationMillis = OtaPulseMotion.StackEnterDuration,

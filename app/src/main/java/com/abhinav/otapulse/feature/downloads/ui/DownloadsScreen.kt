@@ -235,7 +235,11 @@ fun DownloadsContent(
                 .padding(padding)
         ) {
             if (downloads.isEmpty()) {
-                StaggeredItem(visible = showSections, index = 0) {
+                StaggeredItem(
+                    visible = showSections,
+                    index = 0,
+                    modifier = Modifier.align(Alignment.Center)
+                ) {
                     EmptyState(
                         icon = Icons.Rounded.Download,
                         title = stringResource(R.string.downloads_empty_title),
@@ -244,8 +248,7 @@ fun DownloadsContent(
                         onAction = {
                             view.haptic(HapticType.CLICK)
                             showAddDialog = true
-                        },
-                        modifier = Modifier.align(Alignment.Center)
+                        }
                     )
                 }
             } else {

@@ -359,7 +359,11 @@ fun HistoryScreen(
                 .padding(padding)
         ) {
             if (historyList.isEmpty()) {
-                StaggeredItem(visible = showSections, index = 0) {
+                StaggeredItem(
+                    visible = showSections,
+                    index = 0,
+                    modifier = Modifier.align(Alignment.Center)
+                ) {
                     EmptyState(
                         icon = Icons.Rounded.History,
                         title = stringResource(R.string.history_empty_title),
@@ -368,19 +372,21 @@ fun HistoryScreen(
                         onAction = {
                             view.haptic(HapticType.CLICK)
                             importLauncher.launch(arrayOf("application/json"))
-                        },
-                        modifier = Modifier.align(Alignment.Center)
+                        }
                     )
                 }
             } else if (filteredList.isEmpty()) {
-                StaggeredItem(visible = showSections, index = 0) {
+                StaggeredItem(
+                    visible = showSections,
+                    index = 0,
+                    modifier = Modifier.align(Alignment.Center)
+                ) {
                     EmptyState(
                         icon = Icons.Rounded.Search,
                         title = stringResource(R.string.history_no_matches_title),
                         message = stringResource(R.string.history_no_matches_msg, searchQuery),
                         actionLabel = stringResource(R.string.history_reset_search),
-                        onAction = { searchQuery = "" },
-                        modifier = Modifier.align(Alignment.Center)
+                        onAction = { searchQuery = "" }
                     )
                 }
             } else {
