@@ -142,7 +142,7 @@ To verify the integrity and authenticity of the official release APK before inst
 
 | Metric | Verification Value |
 | :--- | :--- |
-| **Release Artifact** | `app-release.apk` (v5.0.4, Build 34) |
+| **Release Artifact** | `app-release.apk` (v6.0.0, Build 35) |
 | **APK SHA-256 Hash** | `55b82d448b2c41cde4d6db219b52eb84e0363a754afa645aa20054793d706abc` |
 | **Signing Scheme** | Android APK Signature Scheme v3 (Verified) |
 | **Certificate Owner (DN)** | `C=IN, ST=Uttar Pradesh, L=Fatehpur, O=OTA Pulse, OU=OTA Pulse, CN=Abhinav Verma` |

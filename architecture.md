@@ -35,8 +35,8 @@ From [app/build.gradle.kts](file:///c:/Users/abhin/AndroidStudioProjects/Otaupda
 - `minSdk = 29`
 - `targetSdk = 37`
 - `compileSdk = 37`
-- `versionCode = 34`
-- `versionName = 5.0.4`
+- `versionCode = 35`
+- `versionName = 6.0.0`
 - Jetpack Compose 100% UI (`composeBom = 2026.09.00`, Material 3 `1.5.0-rc01`, Material Kolor `5.0.1`)
 - ViewBinding disabled (`buildFeatures { viewBinding = false; buildConfig = true; compose = true }`)
 - Hilt 2.60.1 + KSP 2.3.13 (kapt completely pruned)
