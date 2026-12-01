@@ -21,6 +21,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.text.TextUtils
+import android.text.method.LinkMovementMethod
+import android.widget.TextView
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -102,6 +105,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -116,6 +120,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.abhinav.otapulse.R
 import com.abhinav.otapulse.core.common.FormatUtils
@@ -138,6 +143,9 @@ import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 import com.abhinav.otapulse.core.ui.theme.ThemeMode
 import com.abhinav.otapulse.feature.browser.InAppBrowserActivity
 import com.abhinav.otapulse.core.common.OtaJsonOutputHelper
+import com.abhinav.otapulse.ota.changelog.OtaChangelogFetcher
+import com.abhinav.otapulse.ota.changelog.OtaChangelogParser
+import io.noties.markwon.Markwon
 import com.abhinav.otapulse.feature.devicecatalog.ui.OtaDetailsSheet
 import com.abhinav.otapulse.feature.otatools.ui.JsonOutputActivity
 import com.abhinav.otapulse.navigation.LocalNavBarHeight
@@ -1010,20 +1018,21 @@ private fun HomeChangelogSnippet(
     ota: OtaUpdate,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val markwon = remember(context) { Markwon.create(context) }
     val panelUrl = ota.panelUrl ?: ota.descriptionUrl
     var isExpanded by remember { mutableStateOf(false) }
     var changelogText by remember(panelUrl, ota.changelogText) {
-        mutableStateOf(ota.changelogText?.let { com.abhinav.otapulse.ota.changelog.OtaChangelogParser.parse(it) } ?: "")
+        mutableStateOf(ota.changelogText?.let { OtaChangelogParser.parse(it) } ?: "")
     }
     var isLoading by remember(panelUrl) { mutableStateOf(!panelUrl.isNullOrBlank() && changelogText.isBlank()) }
 
     LaunchedEffect(panelUrl) {
         if (!panelUrl.isNullOrBlank() && changelogText.isBlank()) {
             isLoading = true
-            val result = com.abhinav.otapulse.ota.changelog.OtaChangelogFetcher.getDefault().fetchChangelog(panelUrl)
-            result.onSuccess { raw ->
-                val parsed = com.abhinav.otapulse.ota.changelog.OtaChangelogParser.parse(raw)
-                changelogText = parsed.ifBlank { raw }
+            val result = OtaChangelogFetcher.getDefault().fetchChangelog(panelUrl)
+            result.onSuccess { markdown ->
+                changelogText = markdown
                 isLoading = false
             }.onFailure {
                 isLoading = false
@@ -1037,6 +1046,9 @@ private fun HomeChangelogSnippet(
     }
 
     if (displaySource.isNotBlank() || isLoading) {
+        val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
+        val linkColor = MaterialTheme.colorScheme.primary.toArgb()
+
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
             shape = RoundedCornerShape(12.dp),
@@ -1091,20 +1103,30 @@ private fun HomeChangelogSnippet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    val cleanLines = displaySource
-                        .lines()
-                        .map { it.trim().removePrefix("#").removePrefix("-").trim() }
-                        .filter { it.isNotBlank() }
-
-                    val previewLines = cleanLines.take(3).joinToString("\n")
-                    val fullText = cleanLines.joinToString("\n")
-
-                    Text(
-                        text = if (isExpanded) fullText else previewLines,
-                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = if (isExpanded) Int.MAX_VALUE else 3,
-                        overflow = TextOverflow.Ellipsis
+                    AndroidView(
+                        factory = { ctx ->
+                            TextView(ctx).apply {
+                                setTextColor(textColor)
+                                setLinkTextColor(linkColor)
+                                textSize = 13f
+                                setLineSpacing(0f, 1.25f)
+                            }
+                        },
+                        update = { tv ->
+                            tv.setTextColor(textColor)
+                            tv.setLinkTextColor(linkColor)
+                            tv.maxLines = if (isExpanded) Int.MAX_VALUE else 3
+                            tv.ellipsize = if (isExpanded) null else TextUtils.TruncateAt.END
+                            if (isExpanded) {
+                                tv.movementMethod = LinkMovementMethod.getInstance()
+                            } else {
+                                tv.movementMethod = null
+                                tv.isClickable = false
+                                tv.isFocusable = false
+                            }
+                            markwon.setMarkdown(tv, displaySource)
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
