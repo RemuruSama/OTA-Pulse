@@ -1,10 +1,31 @@
 package com.abhinav.otapulse.core.network
 
+import android.content.Context
+import android.os.Build
+import android.os.Environment
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
+import java.io.File
 
 object Component {
     const val OTA_UPDATES_DIR = "OTAPulseDownloader"
+
+    /**
+     * Returns the default base directory for OTA Pulse downloads, extracted partitions,
+     * and JSON exports (`/storage/emulated/0/OTAPulseDownloader`), falling back to
+     * app-specific storage on Android 11+ if All Files Access is not granted.
+     */
+    fun getDefaultBaseDir(context: Context): File {
+        val root = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: context.getExternalFilesDir(null)
+                ?: context.filesDir
+        } else {
+            @Suppress("DEPRECATION")
+            Environment.getExternalStorageDirectory()
+        }
+        return File(root, OTA_UPDATES_DIR)
+    }
 }
 
 @Parcelize

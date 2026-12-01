@@ -75,12 +75,7 @@ object OtaJsonOutputHelper {
     }
 
     private fun resolveJsonTargetFile(context: Context, otaUpdate: OtaUpdate, fileName: String): File {
-        val baseDir = File(
-            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                ?: context.getExternalFilesDir(null)
-                ?: context.filesDir,
-            Component.OTA_UPDATES_DIR
-        )
+        val baseDir = Component.getDefaultBaseDir(context)
         val jsonDir = File(baseDir, "JSON Output")
         return File(jsonDir, fileName)
     }

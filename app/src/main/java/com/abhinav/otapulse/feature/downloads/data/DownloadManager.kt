@@ -107,19 +107,9 @@ class DownloadManager @Inject constructor(
         val baseDir = if (customLoc.isNotBlank()) {
             val customDir = File(customLoc)
             if (customDir.exists() || customDir.mkdirs()) customDir
-            else File(
-                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                    ?: context.getExternalFilesDir(null)
-                    ?: context.filesDir,
-                Component.OTA_UPDATES_DIR
-            )
+            else Component.getDefaultBaseDir(context)
         } else {
-            File(
-                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                    ?: context.getExternalFilesDir(null)
-                    ?: context.filesDir,
-                Component.OTA_UPDATES_DIR
-            )
+            Component.getDefaultBaseDir(context)
         }
 
         // Structure: OTAPulseDownloader/Firmware/<region>-<versionName>/
@@ -278,12 +268,7 @@ class DownloadManager @Inject constructor(
     }
 
     private fun cleanupEmptyParentDirectories(file: File) {
-        val baseDir = File(
-            context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                ?: context.getExternalFilesDir(null)
-                ?: context.filesDir,
-            Component.OTA_UPDATES_DIR
-        ).absoluteFile
+        val baseDir = Component.getDefaultBaseDir(context).absoluteFile
 
         var current = file.parentFile?.absoluteFile
         while (current != null && current != baseDir) {

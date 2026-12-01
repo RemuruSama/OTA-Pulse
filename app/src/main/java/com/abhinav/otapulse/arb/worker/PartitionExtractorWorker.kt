@@ -61,12 +61,7 @@ class PartitionExtractorWorker @AssistedInject constructor(
 
         val versionName = sanitizeFolderSegment(inputData.getString(KEY_VERSION_NAME) ?: "Unknown")
         val regionName = inputData.getString(KEY_REGION_NAME).orEmpty()
-        val baseDir = File(
-            applicationContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                ?: applicationContext.getExternalFilesDir(null)
-                ?: applicationContext.filesDir,
-            com.abhinav.otapulse.core.network.Component.OTA_UPDATES_DIR
-        )
+        val baseDir = com.abhinav.otapulse.core.network.Component.getDefaultBaseDir(applicationContext)
         val extractedDir = File(baseDir, "Extracted").also { it.mkdirs() }
         val regionFolderPrefix = sanitizeFolderSegment(regionName).takeIf { regionName.isNotBlank() }.orEmpty()
         val folderName = if (regionFolderPrefix.isBlank()) versionName else "$regionFolderPrefix-$versionName"
