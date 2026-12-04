@@ -196,14 +196,13 @@ fun WatchlistScreen(
     if (uiState.showAddCustomDialog) {
         AddCustomWatchlistDialog(
             onDismiss = { viewModel.dismissAddCustomDialog() },
-            onAddDevice = { model, name, region, versionLetter, server, ruiVersion, nvId, imei, beta, language, reqMode, gray ->
+            onAddDevice = { model, name, region, versionLetter, server, nvId, imei, beta, language, reqMode, gray ->
                 viewModel.addCustomDevice(
                     productModel = model,
                     productName = name,
                     region = region,
                     versionLetter = versionLetter,
                     server = server,
-                    ruiVersion = ruiVersion,
                     nvId = nvId,
                     imei = imei,
                     beta = beta,

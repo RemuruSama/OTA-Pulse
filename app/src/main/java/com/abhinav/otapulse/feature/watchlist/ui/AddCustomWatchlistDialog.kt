@@ -45,7 +45,6 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Speed
@@ -98,7 +97,7 @@ import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
  * Full-featured Add Custom Device bottom sheet for Device Watchlist.
  * Adapts the exact input architecture and full-scan matrix options from ManualQueryScreen:
  * - Hardware Identification (Model, Name, Auto-Fill)
- * - Firmware Matrix (Target Region, Branch Letter, Endpoint Server, Request Mode, Gray Channel, RUI version)
+ * - Firmware Matrix (Target Region, Branch Letter, Endpoint Server, Request Mode, Gray Channel)
  * - Advanced Configuration Accordion (NV ID, IMEI, Beta channel, Language code)
  * - Always triggers predefined full scan across all branches, servers, and modes.
  */
@@ -112,7 +111,6 @@ fun AddCustomWatchlistDialog(
         region: String,
         versionLetter: String,
         server: String,
-        ruiVersion: Int,
         nvId: String?,
         imei: String,
         beta: Boolean,
@@ -128,7 +126,6 @@ fun AddCustomWatchlistDialog(
     // Form inputs (mirroring ManualQueryScreen)
     var productModel by remember { mutableStateOf("") }
     var productName by remember { mutableStateOf("") }
-    var ruiVersion by remember { mutableStateOf("7") }
     var region by remember { mutableStateOf("IN") }
     var versionLetter by remember { mutableStateOf("A") }
     var server by remember { mutableStateOf("GL") }
@@ -148,7 +145,6 @@ fun AddCustomWatchlistDialog(
     val languageOptions = listOf("en-EN", "zh-CN", "ru-RU", "hi-IN", "es-ES")
     val reqModeOptions = listOf("manual", "server_auto", "client_auto", "taste")
     val grayOptions = listOf("0", "1")
-    val ruiOptions = listOf("4", "5", "6", "7")
 
     val isValid = productModel.isNotBlank() && region.isNotBlank()
 
@@ -414,26 +410,6 @@ fun AddCustomWatchlistDialog(
                             )
                         }
                     }
-
-                    SectionHeader(
-                        title = "Realme UI / ColorOS Version",
-                        icon = Icons.Rounded.Layers
-                    )
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ruiOptions.forEach { opt ->
-                            ChoicePill(
-                                text = "UI $opt",
-                                selected = ruiVersion == opt,
-                                onClick = {
-                                    view.haptic(HapticType.CLICK)
-                                    ruiVersion = opt
-                                }
-                            )
-                        }
-                    }
                 }
             }
 
@@ -633,7 +609,6 @@ fun AddCustomWatchlistDialog(
                                 region.trim(),
                                 versionLetter.trim(),
                                 server.trim(),
-                                ruiVersion.toIntOrNull() ?: 7,
                                 nvId.trim().ifBlank { null },
                                 imei.trim().ifBlank { "0" },
                                 beta,
