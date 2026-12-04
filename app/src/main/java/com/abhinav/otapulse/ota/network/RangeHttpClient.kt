@@ -21,7 +21,7 @@ class RangeHttpClient(
             requestMethod = method
             setRequestProperty("Accept-Encoding", "identity")
 
-            if (com.abhinav.otapulse.feature.downloads.data.DownloadManager.isDownloadCheckUrl(urlStr)) {
+            if (com.abhinav.otapulse.core.network.OtaUrlUtils.isDownloadCheckUrl(urlStr)) {
                 setRequestProperty("userId", "oplus-ota|16002018")
                 setRequestProperty("User-Agent", "okhttp/3.12.12")
             }
@@ -46,6 +46,8 @@ class RangeHttpClient(
                     val msg = "Server returned $code for $start-$end"
                     if (attempt < maxRetries) {
                         android.util.Log.w("RangeHttpClient", "$msg, retrying in ${delay}ms... (Attempt ${attempt + 1})")
+                        conn.disconnect()
+                        conn = null
                         delay(delay)
                         delay *= 2
                         continue
@@ -59,11 +61,12 @@ class RangeHttpClient(
                     if (start == 0L && requestedLength in 1L..(32L * 1024 * 1024)) {
                         val targetBytes = ByteArray(requestedLength.toInt())
                         var readTotal = 0
-                        val stream = conn.inputStream
-                        while (readTotal < targetBytes.size) {
-                            val r = stream.read(targetBytes, readTotal, targetBytes.size - readTotal)
-                            if (r == -1) break
-                            readTotal += r
+                        conn.inputStream.use { stream ->
+                            while (readTotal < targetBytes.size) {
+                                val r = stream.read(targetBytes, readTotal, targetBytes.size - readTotal)
+                                if (r == -1) break
+                                readTotal += r
+                            }
                         }
                         return if (readTotal == targetBytes.size) targetBytes else targetBytes.copyOf(readTotal)
                     } else {
@@ -102,6 +105,8 @@ class RangeHttpClient(
                     throw e
                 }
                 lastException = e
+                conn?.disconnect()
+                conn = null
                 if (attempt < maxRetries) {
                     delay(delay)
                     delay *= 2

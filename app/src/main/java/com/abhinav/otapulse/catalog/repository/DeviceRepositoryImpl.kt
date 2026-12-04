@@ -8,7 +8,11 @@ import com.abhinav.otapulse.core.model.Device
 import com.abhinav.otapulse.di.FavoritesPrefs
 import com.google.gson.Gson
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,12 +50,10 @@ class DeviceRepositoryImpl @Inject constructor(
         )
     }
 
-    init {
-        coroutineScope.launch {
-            migrateLegacyFavoritesIfNeeded()
-            loadLocalCatalog()
-            updateDevicesCache()
-        }
+    private val initJob = coroutineScope.launch {
+        migrateLegacyFavoritesIfNeeded()
+        loadLocalCatalog()
+        updateDevicesCache()
     }
 
     private fun loadLocalCatalog() {
@@ -128,14 +130,16 @@ class DeviceRepositoryImpl @Inject constructor(
     }
 
     override fun toggleFavoriteStatus(deviceName: String) {
-        val favorites = getFavorites().toMutableSet()
-        if (favorites.contains(deviceName)) {
-            favorites.remove(deviceName)
-        } else {
-            favorites.add(deviceName)
+        synchronized(lock) {
+            val favorites = getFavorites().toMutableSet()
+            if (favorites.contains(deviceName)) {
+                favorites.remove(deviceName)
+            } else {
+                favorites.add(deviceName)
+            }
+            favoritesPrefs.edit().putStringSet(KEY_FAVORITES_SET, favorites).apply()
+            updateDevicesCache()
         }
-        favoritesPrefs.edit().putStringSet(KEY_FAVORITES_SET, favorites).apply()
-        updateDevicesCache()
     }
 
     override fun addCustomDevice(device: PredefinedDevice) {
@@ -157,31 +161,34 @@ class DeviceRepositoryImpl @Inject constructor(
     override val isSyncing: kotlinx.coroutines.flow.StateFlow<Boolean> = _isSyncing.asStateFlow()
 
     override suspend fun syncCatalog() = withContext(Dispatchers.IO) {
+        initJob.join()
         _isSyncing.value = true
         try {
-            val allDevices = mutableListOf<PredefinedDevice>()
-
-            // Fetch from all catalog endpoints
             val timestamp = System.currentTimeMillis()
-            CATALOG_URLS.forEach { url ->
-                try {
-                    val request = Request.Builder()
-                        .url("$url?t=$timestamp")
-                        .cacheControl(okhttp3.CacheControl.FORCE_NETWORK)
-                        .build()
-                    okHttpClient.newCall(request).execute().use { response ->
-                        if (response.isSuccessful) {
-                            val json = response.body.string()
-                            if (json.isNotBlank()) {
-                                allDevices.addAll(
-                                    DeviceCatalogParser.parseDevices(json).devices
-                                )
+            val allDevices = coroutineScope {
+                CATALOG_URLS.map { url ->
+                    async {
+                        try {
+                            val request = Request.Builder()
+                                .url("$url?t=$timestamp")
+                                .cacheControl(okhttp3.CacheControl.FORCE_NETWORK)
+                                .build()
+                            okHttpClient.newCall(request).execute().use { response ->
+                                if (response.isSuccessful) {
+                                    val json = response.body.string()
+                                    if (json.isNotBlank()) {
+                                        return@async DeviceCatalogParser.parseDevices(json).devices
+                                    }
+                                }
                             }
+                            emptyList()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            emptyList()
                         }
                     }
-                } catch (e: Exception) {
-                    // Ignore errors for individual requests, continue with others
-                }
+                }.awaitAll().flatten()
             }
 
             if (allDevices.isNotEmpty()) {
@@ -197,7 +204,9 @@ class DeviceRepositoryImpl @Inject constructor(
                 }
                 updateDevicesCache()
             }
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
             // Silently fail if there's no network or other error
         } finally {
             _isSyncing.value = false

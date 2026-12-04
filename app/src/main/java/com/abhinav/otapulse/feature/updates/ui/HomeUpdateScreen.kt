@@ -187,7 +187,8 @@ fun HomeUpdateScreen(
         onFetchPartitions = viewModel::fetchExtractablePartitions,
         onClearPartitionDialog = viewModel::clearPartitionSelectDialog,
         onExtractPartitions = viewModel::extractPartitions,
-        onClearStartingExtraction = viewModel::clearStartingExtraction
+        onClearStartingExtraction = viewModel::clearStartingExtraction,
+        onFetchChangelog = viewModel::fetchChangelog
     )
 }
 
@@ -215,7 +216,8 @@ fun HomeUpdateContent(
     onFetchPartitions: (OtaUpdate) -> Unit = {},
     onClearPartitionDialog: () -> Unit = {},
     onExtractPartitions: (String, String, List<String>) -> UUID = { _, _, _ -> UUID.randomUUID() },
-    onClearStartingExtraction: () -> Unit = {}
+    onClearStartingExtraction: () -> Unit = {},
+    onFetchChangelog: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -910,8 +912,12 @@ fun HomeUpdateContent(
                                         }
 
                                         // Changelog Snippet (first 2-3 lines, tap to expand)
+                                        val panelKey = ota.panelUrl ?: ota.descriptionUrl
                                         HomeChangelogSnippet(
                                             ota = ota,
+                                            fetchedChangelog = panelKey?.let { uiState.changelogs[it] },
+                                            isFetchingChangelog = panelKey != null && panelKey in uiState.loadingChangelogUrls,
+                                            onFetchChangelog = onFetchChangelog,
                                             modifier = Modifier.fillMaxWidth()
                                         )
 
@@ -1030,29 +1036,27 @@ fun HomeUpdateContent(
 @Composable
 private fun HomeChangelogSnippet(
     ota: OtaUpdate,
+    fetchedChangelog: String? = null,
+    isFetchingChangelog: Boolean = false,
+    onFetchChangelog: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val markwon = remember(context) { Markwon.create(context) }
     val panelUrl = ota.panelUrl ?: ota.descriptionUrl
     var isExpanded by remember { mutableStateOf(false) }
-    var changelogText by remember(panelUrl, ota.changelogText) {
-        mutableStateOf(ota.changelogText?.let { OtaChangelogParser.parse(it) } ?: "")
+    val parsedInlineChangelog = remember(ota.changelogText) {
+        ota.changelogText?.let { OtaChangelogParser.parse(it) } ?: ""
     }
-    var isLoading by remember(panelUrl) { mutableStateOf(!panelUrl.isNullOrBlank() && changelogText.isBlank()) }
+    val changelogText = fetchedChangelog ?: parsedInlineChangelog
 
-    LaunchedEffect(panelUrl) {
-        if (!panelUrl.isNullOrBlank() && changelogText.isBlank()) {
-            isLoading = true
-            val result = OtaChangelogFetcher.getDefault().fetchChangelog(panelUrl)
-            result.onSuccess { markdown ->
-                changelogText = markdown
-                isLoading = false
-            }.onFailure {
-                isLoading = false
-            }
+    LaunchedEffect(panelUrl, parsedInlineChangelog) {
+        if (!panelUrl.isNullOrBlank() && parsedInlineChangelog.isBlank() && fetchedChangelog == null) {
+            onFetchChangelog(panelUrl)
         }
     }
+
+    val isLoading = isFetchingChangelog && changelogText.isBlank()
 
     val displaySource = changelogText.ifBlank {
         ota.upgradeTips?.replace("%s", "")?.trim()?.takeIf { it.isNotEmpty() }
@@ -1138,7 +1142,10 @@ private fun HomeChangelogSnippet(
                                 tv.isClickable = false
                                 tv.isFocusable = false
                             }
-                            markwon.setMarkdown(tv, displaySource)
+                            if (tv.tag != displaySource) {
+                                tv.tag = displaySource
+                                markwon.setMarkdown(tv, displaySource)
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     )

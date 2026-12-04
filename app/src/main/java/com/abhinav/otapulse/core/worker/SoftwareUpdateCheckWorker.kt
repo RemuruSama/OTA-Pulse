@@ -102,6 +102,8 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
         // 1. Check current physical device
         try {
             checkThisDevice(appSettings)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Error checking 'This Device': ${e.message}")
         }
@@ -109,6 +111,8 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
         // 2. Check all enabled devices on the Watchlist
         try {
             checkWatchlistDevices(appSettings)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "Error checking watchlist devices: ${e.message}")
         }
@@ -190,6 +194,8 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
                                 result.getOrNull()?.also { ota ->
                                     Log.d(TAG, "[$server / branch $letter] Found: ${ota.resolvedOtaVersion()}")
                                 }
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Log.w(TAG, "[$server / branch $letter] Failed: ${e.message}")
                                 null
@@ -296,6 +302,8 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
         for (watched in watchlist) {
             try {
                 watchlistScanner.scanDevice(watched, postNotification = true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Error checking watchlist device ${watched.deviceName} (${watched.region}): ${e.message}")
             }

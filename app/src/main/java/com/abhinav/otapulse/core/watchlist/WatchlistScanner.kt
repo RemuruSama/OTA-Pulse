@@ -136,7 +136,7 @@ class WatchlistScanner @Inject constructor(
                                         nvId = resolvedNvId.ifEmpty { null },
                                         language = watched.language.ifBlank { "en-EN" }
                                     )
-                                    runCatching {
+                                    try {
                                         fetchOtaDetailsUseCase(
                                             device = dummyDevice,
                                             variant = regionVariant,
@@ -152,7 +152,11 @@ class WatchlistScanner @Inject constructor(
                                             }
                                             MatrixCandidate(server, letter, mode, enriched)
                                         }
-                                    }.getOrNull()
+                                    } catch (e: kotlinx.coroutines.CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        null
+                                    }
                                 }
                             }
                         }

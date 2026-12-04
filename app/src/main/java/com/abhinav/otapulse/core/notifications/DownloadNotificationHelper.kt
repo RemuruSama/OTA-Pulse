@@ -210,10 +210,7 @@ class DownloadNotificationHelper @Inject constructor(
 
         val intent = Intent(context, com.abhinav.otapulse.app.MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            action = "com.abhinav.otapulse.ACTION_SHOW_UPDATE_DIALOG"
-            putExtra("update_version", info.version)
-            putExtra("update_url", info.downloadUrl)
-            putExtra("update_changelog", info.changelog)
+            action = "com.abhinav.otapulse.ACTION_SHOW_UPDATER"
         }
 
         val pendingIntent = PendingIntent.getActivity(

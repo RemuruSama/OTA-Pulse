@@ -327,19 +327,21 @@ class DownloadManager @Inject constructor(
     override fun deleteDownload(downloadInfo: DownloadInfo) {
         val targetFile = File(downloadInfo.file)
         engine.delete(downloadInfo.id)
-        if (targetFile.exists()) {
-            val deleted = targetFile.delete()
-            if (!deleted && targetFile.exists()) {
-                Log.w(TAG, "Unable to delete file during download cleanup: ${targetFile.absolutePath}")
-            }
-        }
-        if (!targetFile.exists()) {
-            cleanupEmptyParentDirectories(targetFile)
-        }
         lastProgressUpdateMap.remove(downloadInfo.id)
         speedSmoothingMap.remove(downloadInfo.id)
         autoRetryAttempts.remove(downloadInfo.id)
         md5StatusMap.remove(downloadInfo.id)
+        ioScope.launch {
+            if (targetFile.exists()) {
+                val deleted = targetFile.delete()
+                if (!deleted && targetFile.exists()) {
+                    Log.w(TAG, "Unable to delete file during download cleanup: ${targetFile.absolutePath}")
+                }
+            }
+            if (!targetFile.exists()) {
+                cleanupEmptyParentDirectories(targetFile)
+            }
+        }
     }
 
     /** Checks if the error indicates an expired, invalid, or range-rejected download URL */
@@ -526,7 +528,7 @@ class DownloadManager @Inject constructor(
         if (!targetFile.exists()) return
 
         val versionName = otaUpdate?.versionName ?: targetFile.nameWithoutExtension
-        val regionName = record.extras["region"] ?: ""
+        val regionName = record.extras["regionName"] ?: ""
         val workRequest = androidx.work.OneTimeWorkRequestBuilder<com.abhinav.otapulse.arb.worker.PartitionExtractorWorker>()
             .setInputData(
                 androidx.work.workDataOf(
@@ -625,7 +627,7 @@ class DownloadManager @Inject constructor(
          * fresh direct CDN URL. Direct CDN URLs (e.g. allawnfs.com signed URLs) return false.
          */
         fun isDownloadCheckUrl(url: String): Boolean =
-            url.contains("/downloadCheck", ignoreCase = true)
+            com.abhinav.otapulse.core.network.OtaUrlUtils.isDownloadCheckUrl(url)
     }
 
     /**

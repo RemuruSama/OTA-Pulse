@@ -23,8 +23,6 @@ object DatabaseModule {
             AppDatabase::class.java,
             "otapulse_database"
         )
-            .fallbackToDestructiveMigration(dropAllTables = true)
-            .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
             .build()
     }
 

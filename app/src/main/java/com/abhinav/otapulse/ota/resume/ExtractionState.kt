@@ -30,38 +30,58 @@ data class ExtractionState(
  * State files are stored in filesDir/ota_state/<partitionName>.json
  * and deleted automatically on successful completion.
  */
-class ExtractionStateStore(context: Context) {
+class ExtractionStateStore(
+    context: Context,
+    private val gson: Gson = Gson()
+) {
 
-    private val gson = Gson()
     private val dir  = File(context.filesDir, "ota_state").also { it.mkdirs() }
 
-    fun save(state: ExtractionState) {
+    private fun stateFile(partitionName: String, sourceKey: String = ""): File {
+        val safeName = partitionName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "partition" }
+        val prefix = if (sourceKey.isNotBlank()) {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(sourceKey.toByteArray(Charsets.UTF_8))
+                .take(8)
+                .joinToString("") { "%02x".format(it) }
+            "${digest}_"
+        } else {
+            ""
+        }
+        val candidate = File(dir, "$prefix$safeName.json").canonicalFile
+        require(candidate.parentFile?.canonicalFile == dir.canonicalFile) {
+            "Invalid state file path for partition '$partitionName'"
+        }
+        return candidate
+    }
+
+    fun save(state: ExtractionState, sourceKey: String = "") {
         try {
-            val file = File(dir, "${state.partitionName}.json")
+            val file = stateFile(state.partitionName, sourceKey)
             file.writeText(gson.toJson(state))
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    fun load(partitionName: String): ExtractionState? {
-        val file = File(dir, "$partitionName.json")
+    fun load(partitionName: String, sourceKey: String = ""): ExtractionState? {
+        val file = stateFile(partitionName, sourceKey)
         return if (file.exists()) {
-            runCatching { 
-                gson.fromJson(file.readText(), ExtractionState::class.java) 
+            runCatching {
+                gson.fromJson(file.readText(), ExtractionState::class.java)
             }.getOrNull()
         } else null
     }
 
-    fun clear(partitionName: String) {
-        File(dir, "$partitionName.json").delete()
+    fun clear(partitionName: String, sourceKey: String = "") {
+        stateFile(partitionName, sourceKey).delete()
     }
 
     fun clearAll() {
         dir.listFiles()?.forEach { it.delete() }
     }
 
-    fun hasSavedState(partitionName: String): Boolean =
-        File(dir, "$partitionName.json").exists()
+    fun hasSavedState(partitionName: String, sourceKey: String = ""): Boolean =
+        stateFile(partitionName, sourceKey).exists()
 }
 

@@ -202,18 +202,6 @@ fun OtaPulseNavGraph(
 
         // ── Parameterized Destinations ─────────────────────────────────────
         composable(
-            route = Screen.DeviceDetail.route,
-            arguments = listOf(
-                navArgument(Screen.DeviceDetail.ARG_DEVICE_ID) {
-                    type = NavType.StringType
-                }
-            )
-        ) { backStackEntry ->
-            val deviceId = backStackEntry.arguments?.getString(Screen.DeviceDetail.ARG_DEVICE_ID) ?: ""
-            PlaceholderScreen("Device Detail: $deviceId")
-        }
-
-        composable(
             route = Screen.AppUpdate.route,
             arguments = listOf(
                 navArgument(Screen.AppUpdate.ARG_VERSION) {
@@ -240,20 +228,6 @@ fun OtaPulseNavGraph(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(name: String) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = name,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
     }
 }
 

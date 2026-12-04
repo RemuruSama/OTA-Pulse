@@ -181,8 +181,10 @@ class Request(
                 properties["rui_version"] == 1 -> Crypto.decryptEcb(responseBody)
                 else -> Crypto.decryptCtrV1(responseBody)
             }
+        } catch (e: OtaError) {
+            throw e
         } catch (e: Exception) {
-            throw RuntimeException("Failed to decrypt response: $responseBody", e)
+            throw OtaError.DecryptionError("Failed to decrypt response: ${e.message}")
         }
     }
 

@@ -29,7 +29,6 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.abhinav.otapulse.R
-import java.net.URLEncoder
 
 /**
  * Type-safe navigation routes for OTA Pulse.
@@ -56,11 +55,6 @@ sealed class Screen(val route: String) {
     data object Watchlist : Screen("watchlist")
 
     // Routes with arguments
-    data object DeviceDetail : Screen("device_detail/{deviceId}") {
-        const val ARG_DEVICE_ID = "deviceId"
-        fun createRoute(deviceId: String): String = "device_detail/$deviceId"
-    }
-
     data object AppUpdate : Screen("app_update?version={version}&url={url}&changelog={changelog}") {
         const val ARG_VERSION = "version"
         const val ARG_URL = "url"

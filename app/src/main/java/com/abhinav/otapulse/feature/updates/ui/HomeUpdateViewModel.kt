@@ -411,6 +411,26 @@ class HomeUpdateViewModel @Inject constructor(
         return request.id
     }
 
+    fun fetchChangelog(panelUrl: String) {
+        if (panelUrl.isBlank()) return
+        val state = _uiState.value
+        if (state.changelogs.containsKey(panelUrl) || panelUrl in state.loadingChangelogUrls) return
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(loadingChangelogUrls = it.loadingChangelogUrls + panelUrl) }
+            val result = com.abhinav.otapulse.ota.changelog.OtaChangelogFetcher.getDefault().fetchChangelog(panelUrl)
+            _uiState.update { current ->
+                val updatedChangelogs = result.getOrNull()?.let { md ->
+                    current.changelogs + (panelUrl to md)
+                } ?: current.changelogs
+                current.copy(
+                    changelogs = updatedChangelogs,
+                    loadingChangelogUrls = current.loadingChangelogUrls - panelUrl
+                )
+            }
+        }
+    }
+
     private fun defaultReqMode(model: String): String = if (isOnePlusDevice(model)) "taste" else "manual"
 
     private fun isOnePlusDevice(model: String = ""): Boolean {

@@ -5,7 +5,6 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
-import android.os.Environment
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.hilt.work.HiltWorker
@@ -22,14 +21,14 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 
 @HiltWorker
 class PartitionExtractorWorker @AssistedInject constructor(
     @Assisted appContext: Context,
-    @Assisted workerParams: WorkerParameters
+    @Assisted workerParams: WorkerParameters,
+    private val otaExtractor: OtaExtractor
 ) : CoroutineWorker(appContext, workerParams) {
 
     companion object {
@@ -47,8 +46,8 @@ class PartitionExtractorWorker @AssistedInject constructor(
         private const val CHANNEL_ID = "partition_extraction_channel"
     }
 
-    private val otaExtractor = OtaExtractor(applicationContext)
     private var lastNotificationTime = 0L
+    private var lastNotifiedProgress = -2
     private val throttleIntervalMs = 1000L
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -96,21 +95,17 @@ class PartitionExtractorWorker @AssistedInject constructor(
                 kotlinx.coroutines.yield()
 
                 // Check if session needs a source file for this partition
-                if (session.sourceFile == null && isIncrementalPartition(session, partitionName)) {
+                val discoveredSource = if (isIncrementalPartition(session, partitionName)) {
                     Log.d("PartitionExtractor", "Partition $partitionName is incremental, searching for source...")
-                    val discoveredSource = findSourcePartition(extractedDir, partitionName)
-                    if (discoveredSource != null) {
-                        Log.i("PartitionExtractor", "Auto-discovered source for $partitionName: ${discoveredSource.absolutePath}")
-                        session.sourceFile = discoveredSource
+                    findSourcePartition(extractedDir, partitionName)?.also {
+                        Log.i("PartitionExtractor", "Auto-discovered source for $partitionName: ${it.absolutePath}")
                     }
+                } else {
+                    null
                 }
 
-                try {
-                    otaExtractor.extractToFile(session, partitionName, outputFile) { state ->
-                        updateProgress(titleName, partitionName, state, index, totalPartitions)
-                    }
-                } finally {
-                    session.sourceFile = null
+                otaExtractor.extractToFile(session, partitionName, outputFile, sourceFile = discoveredSource) { state ->
+                    updateProgress(titleName, partitionName, state, index, totalPartitions)
                 }
 
                 if (totalPartitions > 1) {
@@ -125,12 +120,12 @@ class PartitionExtractorWorker @AssistedInject constructor(
             Result.success()
         } catch (e: CancellationException) {
             Log.i("PartitionExtractor", "Extraction cancelled for $titleName")
-            partitionNames.forEach { otaExtractor.clearExtractionState(it) }
+            partitionNames.forEach { otaExtractor.clearExtractionState(it, source) }
             showCancelledNotification(titleName)
             throw e
         } catch (e: Exception) {
             Log.e("PartitionExtractor", "Extraction failed for $titleName", e)
-            partitionNames.forEach { otaExtractor.clearExtractionState(it) }
+            partitionNames.forEach { otaExtractor.clearExtractionState(it, source) }
             showErrorNotification(titleName)
             Result.failure()
         }
@@ -149,8 +144,11 @@ class PartitionExtractorWorker @AssistedInject constructor(
         ))
         
         // Update notification occasionally to avoid spamming SystemUI (2% change AND 1000ms time)
-        if (overallProgress % 2 == 0 && (currentTime - lastNotificationTime >= throttleIntervalMs)) {
+        if ((overallProgress - lastNotifiedProgress >= 2 || overallProgress == 100) &&
+            (currentTime - lastNotificationTime >= throttleIntervalMs)
+        ) {
             lastNotificationTime = currentTime
+            lastNotifiedProgress = overallProgress
             val contentText = if (totalPartitions > 1) {
                 "$overallProgress% • $currentPartition"
             } else {

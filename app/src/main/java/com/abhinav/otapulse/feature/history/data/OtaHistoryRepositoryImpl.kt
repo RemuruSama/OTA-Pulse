@@ -10,6 +10,7 @@ import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -20,27 +21,26 @@ import javax.inject.Singleton
 @Singleton
 class OtaHistoryRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val dao: OtaHistoryDao
+    private val dao: OtaHistoryDao,
+    private val gson: Gson
 ) : OtaHistoryRepository {
 
     private val prefs: SharedPreferences by lazy {
         context.getSharedPreferences("ota_history_prefs", Context.MODE_PRIVATE)
     }
-    private val gson = Gson()
+    private val migrationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
         migrateFromSharedPreferences()
     }
 
     private fun migrateFromSharedPreferences() {
-        val json = prefs.getString("history_list", null)
-        if (!json.isNullOrBlank() && json != "[]") {
-            try {
-                val type = object : TypeToken<List<OtaHistoryEntry>>() {}.type
-                val list: List<OtaHistoryEntry> = gson.fromJson(json, type) ?: emptyList()
-                
-                // Fire and forget migration
-                CoroutineScope(Dispatchers.IO).launch {
+        migrationScope.launch {
+            val json = prefs.getString("history_list", null)
+            if (!json.isNullOrBlank() && json != "[]") {
+                try {
+                    val type = object : TypeToken<List<OtaHistoryEntry>>() {}.type
+                    val list: List<OtaHistoryEntry> = gson.fromJson(json, type) ?: emptyList()
                     list.forEach { entry ->
                         dao.insert(
                             OtaHistoryEntity(
@@ -52,10 +52,10 @@ class OtaHistoryRepositoryImpl @Inject constructor(
                         )
                     }
                     prefs.edit().remove("history_list").apply()
+                } catch (e: Throwable) {
+                    // Ignore parse errors, just clear to prevent further crashes
+                    prefs.edit().remove("history_list").apply()
                 }
-            } catch (e: Throwable) {
-                // Ignore parse errors, just clear to prevent further crashes
-                prefs.edit().remove("history_list").apply()
             }
         }
     }

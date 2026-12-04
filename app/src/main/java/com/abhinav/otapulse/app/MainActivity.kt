@@ -39,6 +39,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.withResumed
 import com.abhinav.otapulse.R
 import com.abhinav.otapulse.core.common.PermissionHelper
 import com.abhinav.otapulse.core.notifications.DownloadNotificationHelper
@@ -53,7 +54,6 @@ import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
@@ -164,11 +164,11 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        startSetupPermissionFlow()
         observeAppUpdates()
         handleIntent(intent)
 
         if (savedInstanceState == null) {
+            startSetupPermissionFlow()
             lifecycleScope.launch {
                 delay(3000L)
                 checkForAppUpdates()
@@ -220,17 +220,6 @@ class MainActivity : AppCompatActivity() {
                 navigationChannel.trySend(Screen.Downloads.route)
                 return true
             }
-            "com.abhinav.otapulse.ACTION_SHOW_UPDATE_DIALOG" -> {
-                val version = intent.getStringExtra("update_version") ?: return false
-                val url = intent.getStringExtra("update_url") ?: return false
-                val changelog = intent.getStringExtra("update_changelog") ?: return false
-                if (!com.abhinav.otapulse.core.network.AppUpdateSecurity.isTrustedUpdateUrl(url)) {
-                    Log.w(TAG, "Rejected untrusted update URL in ACTION_SHOW_UPDATE_DIALOG")
-                    return false
-                }
-                navigationChannel.trySend(Screen.AppUpdate.createRoute(version, url, changelog))
-                return true
-            }
             "com.abhinav.otapulse.ACTION_SHOW_UPDATER" -> {
                 navigationChannel.trySend(Screen.AppUpdate.createRoute())
                 return true
@@ -263,12 +252,10 @@ class MainActivity : AppCompatActivity() {
         dismissCurrentSetupDialog()
         lifecycleScope.launch {
             delay(delayMs)
-            while (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                delay(100L)
-                if (isFinishing || isDestroyed) return@launch
-            }
-            if (!isFinishing && !isDestroyed) {
-                action()
+            lifecycle.withResumed {
+                if (!isFinishing && !isDestroyed) {
+                    action()
+                }
             }
         }
     }
@@ -415,10 +402,6 @@ class MainActivity : AppCompatActivity() {
             return
         }
         startActivity(InAppBrowserActivity.createIntent(this, url, title))
-    }
-
-    fun navigateToLibraries() {
-        navigationChannel.trySend(Screen.Libraries.route)
     }
 
     private fun isNightModeActive(): Boolean {

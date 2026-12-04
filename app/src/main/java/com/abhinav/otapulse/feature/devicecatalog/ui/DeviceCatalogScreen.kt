@@ -475,11 +475,15 @@ fun DeviceCatalogScreen(
                             ) { index, device ->
                                 DeviceItemCard(
                                     device = device,
-                                    uiState = uiState,
-                                    viewModel = viewModel,
+                                    isLoadingDetails = device.name in uiState.loadingDeviceNames,
+                                    watchlist = uiState.watchlist,
+                                    otaDetails = uiState.otaDetails,
                                     modifier = Modifier
                                         .stackItemAppearance(index, sessionKey)
                                         .animateItem(placementSpec = OtaPulseMotion.StackReorderSpec),
+                                    onToggleFavorite = { viewModel.toggleFavorite(device.name) },
+                                    onToggleWatchlist = { d, variant -> viewModel.toggleWatchlist(d, variant) },
+                                    onFetchOtaDetails = { d, variant -> viewModel.fetchOtaDetails(d, variant) },
                                     onNavigateToEditDevice = { onNavigateToAddDevice(it) },
                                     onDeleteCustomDevice = { viewModel.deleteCustomDevice(it.name) },
                                     onPromptWatchlist = { watchlistPromptDevice = it }
@@ -628,9 +632,13 @@ fun DeviceCatalogScreen(
 @Composable
 private fun DeviceItemCard(
     device: Device,
-    uiState: DevicesUiState,
-    viewModel: DevicesViewModel,
+    isLoadingDetails: Boolean,
+    watchlist: List<com.abhinav.otapulse.core.model.WatchlistDevice>,
+    otaDetails: Map<String, Result<OtaUpdate>>,
     modifier: Modifier = Modifier,
+    onToggleFavorite: () -> Unit,
+    onToggleWatchlist: (Device, RegionVariant?) -> Unit,
+    onFetchOtaDetails: (Device, RegionVariant) -> Unit,
     onNavigateToEditDevice: (Device) -> Unit,
     onDeleteCustomDevice: (Device) -> Unit,
     onPromptWatchlist: (Device) -> Unit = {}
@@ -719,7 +727,7 @@ private fun DeviceItemCard(
                     IconButton(
                         onClick = {
                             view.haptic(if (device.isFavorite) HapticType.TOGGLE_OFF else HapticType.TOGGLE_ON)
-                            viewModel.toggleFavorite(device.name)
+                            onToggleFavorite()
                         },
                         modifier = Modifier.size(32.dp)
                     ) {
@@ -732,7 +740,7 @@ private fun DeviceItemCard(
                     }
 
                     // Watchlist Notification Bell Icon
-                    val isWatched = uiState.watchlist.any {
+                    val isWatched = watchlist.any {
                         it.deviceName.equals(device.name, ignoreCase = true) &&
                         (selectedVariant == null || it.region.equals(selectedVariant!!.displayName, ignoreCase = true)) &&
                         it.enabled
@@ -741,7 +749,7 @@ private fun DeviceItemCard(
                         onClick = {
                             view.haptic(if (isWatched) HapticType.TOGGLE_OFF else HapticType.TOGGLE_ON)
                             if (selectedVariant != null) {
-                                viewModel.toggleWatchlist(device, selectedVariant)
+                                onToggleWatchlist(device, selectedVariant)
                                 val msg = if (isWatched) {
                                     context.getString(R.string.watchlist_toast_removed, device.name, selectedVariant!!.displayName)
                                 } else {
@@ -752,7 +760,7 @@ private fun DeviceItemCard(
                                 val allVariants = device.firmwareGroups.values.flatten().distinctBy { it.displayName }
                                 if (allVariants.size <= 1) {
                                     val first = allVariants.firstOrNull()
-                                    viewModel.toggleWatchlist(device, first)
+                                    onToggleWatchlist(device, first)
                                     val region = first?.displayName ?: "All"
                                     val msg = if (isWatched) {
                                         context.getString(R.string.watchlist_toast_removed, device.name, region)
@@ -887,7 +895,7 @@ private fun DeviceItemCard(
                                         onClick = {
                                             view.haptic(HapticType.TICK)
                                             selectedVariant = variant
-                                            viewModel.fetchOtaDetails(device, variant)
+                                            onFetchOtaDetails(device, variant)
                                         },
                                         shape = MaterialTheme.shapes.extraSmall,
                                         color = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -906,7 +914,7 @@ private fun DeviceItemCard(
                     }
 
                     // Loading Details or Error
-                    if (device.isLoadingDetails) {
+                    if (isLoadingDetails) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -928,7 +936,7 @@ private fun DeviceItemCard(
                         }
                     } else if (selectedVariant != null) {
                         val deviceKey = "${device.name}_${selectedVariant!!.displayName}"
-                        val otaResult = uiState.otaDetails[deviceKey]
+                        val otaResult = otaDetails[deviceKey]
                         if (otaResult?.isFailure == true) {
                             val errorMsg = otaResult.exceptionOrNull()?.message ?: "Failed to retrieve update."
                             val displayMsg = when {
@@ -951,7 +959,7 @@ private fun DeviceItemCard(
                                     text = "Retry",
                                     onClick = {
                                         view.haptic(HapticType.CLICK)
-                                        viewModel.fetchOtaDetails(device, selectedVariant!!)
+                                        onFetchOtaDetails(device, selectedVariant!!)
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 )

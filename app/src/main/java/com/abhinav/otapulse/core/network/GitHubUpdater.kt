@@ -72,28 +72,29 @@ object GitHubUpdater {
             }
 
             if (jsonString.isNotEmpty()) {
-                Log.d(TAG, "Response: $jsonString")
                 val json = Gson().fromJson(jsonString, JsonObject::class.java)
-                val latestTag = json.get("tag_name").asString
+                val latestTag = json?.get("tag_name")?.takeIf { !it.isJsonNull }?.asString
+                if (!latestTag.isNullOrBlank()) {
+                    val cleanLatest = latestTag.removePrefix("v")
+                    val cleanCurrent = currentVersion.removePrefix("v")
 
-                val cleanLatest = latestTag.removePrefix("v")
-                val cleanCurrent = currentVersion.removePrefix("v")
-
-                Log.d(TAG, "Comparing Local: $cleanCurrent vs Remote: $cleanLatest")
-
-                if (isNewerVersion(cleanLatest, cleanCurrent)) {
-                    val assets = json.getAsJsonArray("assets")
-                    if (assets.size() > 0) {
-                        val downloadUrl = assets[0].asJsonObject.get("browser_download_url").asString
-                        if (AppUpdateSecurity.isTrustedUpdateUrl(downloadUrl)) {
-                            val body = json.get("body")?.asString ?: ""
-                            return UpdateInfo(latestTag, downloadUrl, body)
+                    if (isNewerVersion(cleanLatest, cleanCurrent)) {
+                        val assets = json.getAsJsonArray("assets")
+                        if (assets != null && assets.size() > 0) {
+                            val downloadUrl = assets[0]?.asJsonObject
+                                ?.get("browser_download_url")
+                                ?.takeIf { !it.isJsonNull }
+                                ?.asString
+                            if (!downloadUrl.isNullOrBlank() && AppUpdateSecurity.isTrustedUpdateUrl(downloadUrl)) {
+                                val body = json.get("body")?.takeIf { !it.isJsonNull }?.asString ?: ""
+                                return UpdateInfo(latestTag, downloadUrl, body)
+                            }
+                        } else {
+                            Log.e(TAG, "No assets (APK) attached to the release!")
                         }
                     } else {
-                        Log.e(TAG, "No assets (APK) attached to the release!")
+                        return null
                     }
-                } else {
-                    return null
                 }
             }
             return checkForUpdateFallback(currentVersion, httpClient)

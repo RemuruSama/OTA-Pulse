@@ -55,34 +55,42 @@ class WatchlistRepository @Inject constructor(
         }
     }
 
+    @Volatile
+    private var hasMutatedBeforeLoad = false
+
     init {
-        loadWatchlist()
+        coroutineScope.launch {
+            loadWatchlist()
+        }
     }
 
     private fun loadWatchlist() {
-        synchronized(lock) {
-            val json = prefs.getString(KEY_WATCHLIST_JSON, null)
-            val list = if (!json.isNullOrBlank()) {
-                try {
-                    val type = object : TypeToken<List<WatchlistDevice>>() {}.type
-                    gson.fromJson<List<WatchlistDevice>>(json, type) ?: emptyList()
-                } catch (e: Exception) {
-                    emptyList()
-                }
-            } else {
+        val json = prefs.getString(KEY_WATCHLIST_JSON, null)
+        val list = if (!json.isNullOrBlank()) {
+            try {
+                val type = object : TypeToken<List<WatchlistDevice>>() {}.type
+                gson.fromJson<List<WatchlistDevice>>(json, type) ?: emptyList()
+            } catch (_: Exception) {
                 emptyList()
             }
-            _watchlistFlow.value = list
+        } else {
+            emptyList()
+        }
+        synchronized(lock) {
+            if (!hasMutatedBeforeLoad) {
+                _watchlistFlow.value = list
+            }
         }
     }
 
     private fun saveWatchlistLocked(devices: List<WatchlistDevice>) {
+        hasMutatedBeforeLoad = true
         _watchlistFlow.value = devices
-        val json = gson.toJson(devices)
         coroutineScope.launch {
             persistMutex.withLock {
                 try {
-                    prefs.edit().putString(KEY_WATCHLIST_JSON, json).apply()
+                    val latestJson = synchronized(lock) { gson.toJson(_watchlistFlow.value) }
+                    prefs.edit().putString(KEY_WATCHLIST_JSON, latestJson).apply()
                 } catch (e: Exception) {
                     android.util.Log.e("WatchlistRepository", "Failed to save watchlist to preferences", e)
                 }

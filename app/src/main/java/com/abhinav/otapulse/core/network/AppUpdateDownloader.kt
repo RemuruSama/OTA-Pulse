@@ -86,6 +86,9 @@ object AppUpdateDownloader {
                 delay(100) 
                 emit(DownloadState.Success(targetFile))
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            targetFile.delete()
+            throw e
         } catch (e: Exception) {
             targetFile.delete()
             Log.e(TAG, "Failed to download app update", e)

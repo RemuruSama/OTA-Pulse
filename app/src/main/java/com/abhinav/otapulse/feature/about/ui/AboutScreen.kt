@@ -129,6 +129,7 @@ import com.abhinav.otapulse.core.ui.theme.LocalReduceMotion
 import com.abhinav.otapulse.navigation.LocalBottomBarController
 import com.abhinav.otapulse.navigation.LocalNavBarHeight
 import com.abhinav.otapulse.navigation.Screen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 
@@ -136,11 +137,13 @@ import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 @Composable
 fun AboutScreen(
     onNavigateToAppUpdate: (UpdateInfo?) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: AboutViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val context = LocalContext.current
     val view = LocalView.current
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     val currentVersion = remember {
         try {
@@ -171,34 +174,21 @@ fun AboutScreen(
         }
     }
 
-    var pendingUpdateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
-    var isCheckingUpdate by remember { mutableStateOf(false) }
-    var remainingSeconds by remember { mutableIntStateOf(0) }
-    var lastUpdateResult by remember { mutableStateOf<UpdateInfo?>(null) }
+    LaunchedEffect(currentVersion) {
+        viewModel.checkSilently(currentVersion)
+    }
 
-    // Logic for 5-second simulated loading/cooldown
-    LaunchedEffect(remainingSeconds) {
-        if (remainingSeconds > 0) {
-            delay(500L)
-            remainingSeconds--
-            if (remainingSeconds == 0) {
-                isCheckingUpdate = false
-                pendingUpdateInfo = lastUpdateResult
-                if (lastUpdateResult != null) {
-                    onNavigateToAppUpdate(lastUpdateResult)
-                } else {
-                    Toast.makeText(context, context.getString(R.string.about_up_to_date), Toast.LENGTH_SHORT).show()
-                }
-            }
+    LaunchedEffect(uiState.navigateToUpdate) {
+        uiState.navigateToUpdate?.let { info ->
+            viewModel.consumeNavigateToUpdate()
+            onNavigateToAppUpdate(info)
         }
     }
 
-    // Silent check on screen open
-    LaunchedEffect(currentVersion) {
-        GitHubUpdater.checkForUpdate(currentVersion) { info ->
-            if (info != null) {
-                pendingUpdateInfo = info
-            }
+    LaunchedEffect(uiState.showUpToDateToast) {
+        if (uiState.showUpToDateToast) {
+            viewModel.consumeUpToDateToast()
+            Toast.makeText(context, context.getString(R.string.about_up_to_date), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -248,20 +238,11 @@ fun AboutScreen(
                 MinimalHeroSection(
                     currentVersion = currentVersion,
                     appIconBitmap = appIconBitmap,
-                    isCheckingUpdate = isCheckingUpdate,
-                    remainingSeconds = remainingSeconds,
-                    pendingUpdateInfo = pendingUpdateInfo,
+                    isCheckingUpdate = uiState.isCheckingUpdate,
+                    pendingUpdateInfo = uiState.pendingUpdateInfo,
                     onCheckOrInstallUpdate = {
                         view.haptic(HapticType.CLICK)
-                        if (pendingUpdateInfo != null) {
-                            onNavigateToAppUpdate(pendingUpdateInfo)
-                        } else if (!isCheckingUpdate && remainingSeconds == 0) {
-                            isCheckingUpdate = true
-                            remainingSeconds = 5
-                            GitHubUpdater.checkForUpdate(currentVersion) { info ->
-                                lastUpdateResult = info
-                            }
-                        }
+                        viewModel.checkManually(currentVersion)
                     },
                     onCopyVersion = {
                         view.haptic(HapticType.CLICK)
@@ -462,7 +443,6 @@ private fun MinimalHeroSection(
     currentVersion: String,
     appIconBitmap: androidx.compose.ui.graphics.ImageBitmap?,
     isCheckingUpdate: Boolean,
-    remainingSeconds: Int,
     pendingUpdateInfo: UpdateInfo?,
     onCheckOrInstallUpdate: () -> Unit,
     onCopyVersion: () -> Unit
@@ -602,8 +582,8 @@ private fun MinimalHeroSection(
                     OtaTonalButton(
                         text = if (isCheckingUpdate) "Checking for Updates..." else "Check for Updates",
                         icon = if (isCheckingUpdate) null else Icons.Rounded.Refresh,
-                        isLoading = false,
-                        enabled = !isCheckingUpdate && remainingSeconds == 0,
+                        isLoading = isCheckingUpdate,
+                        enabled = !isCheckingUpdate,
                         onClick = onCheckOrInstallUpdate,
                         modifier = Modifier.fillMaxWidth()
                     )

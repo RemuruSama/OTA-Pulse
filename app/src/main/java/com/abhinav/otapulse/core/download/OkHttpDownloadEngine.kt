@@ -374,7 +374,10 @@ class OkHttpDownloadEngine @Inject constructor(
 
                 val seekOffset = if (code == 206 && resumeOffset > 0) resumeOffset else 0L
                 val raf = try {
-                    RandomAccessFile(targetFile, "rw").also { it.seek(seekOffset) }
+                    RandomAccessFile(targetFile, "rw").also {
+                        if (seekOffset == 0L) it.setLength(0)
+                        it.seek(seekOffset)
+                    }
                 } catch (e: Exception) {
                     conn.disconnect()
                     return@withContext DownloadResult.FatalError(DownloadError.UNKNOWN_IO_ERROR, e)
@@ -415,7 +418,7 @@ class OkHttpDownloadEngine @Inject constructor(
             readTimeout = 60_000           // 60-second read timeout to prevent holding threads/semaphores forever
             requestMethod = "GET"
 
-            if (com.abhinav.otapulse.feature.downloads.data.DownloadManager.isDownloadCheckUrl(url)) {
+            if (com.abhinav.otapulse.core.network.OtaUrlUtils.isDownloadCheckUrl(url)) {
                 setRequestProperty("Accept-Encoding", "identity")
                 setRequestProperty("User-Agent", "okhttp/3.12.12")
                 setRequestProperty("userId", "oplus-ota|16002018")
@@ -552,7 +555,7 @@ class OkHttpDownloadEngine @Inject constructor(
         // Only `downloadCheck` API URLs can be refreshed via OtaResolver.
         // Direct CDN URLs (signed Gauss/Aliyun allawnfs.com URLs) are time-limited and
         // cannot be re-signed here — the user must re-query the OTA server to get a new one.
-        if (!com.abhinav.otapulse.feature.downloads.data.DownloadManager.isDownloadCheckUrl(downloadUrl)) {
+        if (!com.abhinav.otapulse.core.network.OtaUrlUtils.isDownloadCheckUrl(downloadUrl)) {
             Log.w(TAG, "[$id] Cannot refresh direct CDN URL — user must re-query the OTA server")
             return null
         }

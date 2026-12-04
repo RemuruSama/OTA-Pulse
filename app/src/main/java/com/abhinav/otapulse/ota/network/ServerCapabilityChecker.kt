@@ -20,7 +20,7 @@ class ServerCapabilityChecker {
             requestMethod = method
             setRequestProperty("Accept-Encoding", "identity")
 
-            if (com.abhinav.otapulse.feature.downloads.data.DownloadManager.isDownloadCheckUrl(urlStr)) {
+            if (com.abhinav.otapulse.core.network.OtaUrlUtils.isDownloadCheckUrl(urlStr)) {
                 setRequestProperty("userId", "oplus-ota|16002018")
                 setRequestProperty("User-Agent", "okhttp/3.12.12")
             }

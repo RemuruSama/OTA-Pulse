@@ -73,7 +73,7 @@ class PayloadExtractor(
                     writeZeros(output, gap, blockSize)
                     writtenBytes += gap
                 }
-                val zeroBytes = op.dstExtentsList.sumOf { it.numBlocks } * blockSize
+                val zeroBytes = sumExtentBytes(op.dstExtentsList, blockSize)
                 if (zeroBytes > 0) {
                     writeZeros(output, zeroBytes, blockSize)
                     writtenBytes += zeroBytes
@@ -220,7 +220,7 @@ class PayloadExtractor(
 
     private fun processOperation(data: ByteArray, op: InstallOperation, partitionName: String): ByteArray {
         val stream = ByteArrayInputStream(data)
-        val expectedDstBytes = op.dstExtentsList.sumOf { it.numBlocks } * blockSize
+        val expectedDstBytes = sumExtentBytes(op.dstExtentsList, blockSize)
         val maxDecompressedBytes = maxOf(expectedDstBytes, 16L * 1024 * 1024)
         return when (op.type) {
             InstallOperation.Type.REPLACE ->
@@ -235,14 +235,18 @@ class PayloadExtractor(
             InstallOperation.Type.SOURCE_BSDIFF,
             InstallOperation.Type.BROTLI_BSDIFF -> {
                 val reader = sourceReader ?: error("${op.type} requires a source partition reader.")
-                val totalExtentBytes = op.srcExtentsList.sumOf { it.numBlocks } * blockSize
-                require(totalExtentBytes in 0..Int.MAX_VALUE.toLong()) {
-                    "Source extent size out of range: $totalExtentBytes"
+                val totalExtentBytes = sumExtentBytes(op.srcExtentsList, blockSize)
+                val maxSourceBytes = 128L * 1024 * 1024
+                require(totalExtentBytes in 0..maxSourceBytes) {
+                    "Source extent size out of range: $totalExtentBytes (max $maxSourceBytes)"
                 }
                 val combined = ByteArray(totalExtentBytes.toInt())
                 var writePos = 0
                 for (extent in op.srcExtentsList) {
                     val blocks = reader.readBlocks(extent.startBlock, extent.numBlocks, blockSize)
+                    require(writePos + blocks.size <= combined.size) {
+                        "Source extent read overflowed allocated buffer"
+                    }
                     System.arraycopy(blocks, 0, combined, writePos, blocks.size)
                     writePos += blocks.size
                 }
@@ -272,6 +276,19 @@ class PayloadExtractor(
                     "This usually means the OTA uses an advanced delta format (like PUFFDIFF or ZUCCHINI)."
                 )
         }
+    }
+
+    private fun sumExtentBytes(
+        extents: List<chromeos_update_engine.UpdateMetadata.Extent>,
+        blockSize: Long
+    ): Long {
+        var total = 0L
+        for (extent in extents) {
+            require(extent.numBlocks >= 0L) { "Negative extent numBlocks: ${extent.numBlocks}" }
+            val extentBytes = Math.multiplyExact(extent.numBlocks, blockSize)
+            total = Math.addExact(total, extentBytes)
+        }
+        return total
     }
 
     private fun writeZeros(output: OutputStream, bytes: Long, blockSize: Long) {

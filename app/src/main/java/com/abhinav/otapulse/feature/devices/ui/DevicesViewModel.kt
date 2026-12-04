@@ -49,6 +49,7 @@ data class DevicesUiState(
     val isFetchingPartitions: Boolean = false,
     val isStartingExtraction: Boolean = false,
     val isSyncingCatalog: Boolean = false,
+    val loadingDeviceNames: Set<String> = emptySet(),
     val watchlist: List<WatchlistDevice> = emptyList()
 )
 
@@ -177,7 +178,6 @@ class DevicesViewModel @Inject constructor(
     fun deleteCustomDevice(deviceName: String) {
         viewModelScope.launch(Dispatchers.IO) {
             deviceRepository.deleteCustomDevice(deviceName)
-            loadDevices()
         }
     }
 
@@ -204,12 +204,7 @@ class DevicesViewModel @Inject constructor(
             val deviceKey = "${device.name}_${variant.displayName}"
 
             _uiState.update { currentState ->
-                val updatedDevices = currentState.devices.map { d ->
-                    if (d.name == device.name) d.copy(isLoadingDetails = true) else d
-                }
-                currentState.copy(
-                    devices = updatedDevices
-                )
+                currentState.copy(loadingDeviceNames = currentState.loadingDeviceNames + device.name)
             }
 
             val result = fetchOtaDetailsUseCase(device, variant, shouldLogHistory = false)
@@ -240,14 +235,10 @@ class DevicesViewModel @Inject constructor(
             }
 
             _uiState.update { currentState ->
-                val updatedDevices = currentState.devices.map { d ->
-                    if (d.name == device.name) d.copy(isLoadingDetails = false) else d
-                }
-
                 val dialogData = enrichedResult.getOrNull()?.let { OtaDetailsDialogData(it, device.name, variant.displayName) }
 
                 currentState.copy(
-                    devices = updatedDevices,
+                    loadingDeviceNames = currentState.loadingDeviceNames - device.name,
                     otaDetails = currentState.otaDetails + (deviceKey to enrichedResult),
                     showOtaDetailsDialog = dialogData
                 )
@@ -282,9 +273,6 @@ class DevicesViewModel @Inject constructor(
 
             // Logic: if it WAS favorite, it is now removed. If it WAS NOT, it is now added.
             val message = if (wasFavorite) "$deviceName removed from ❤️" else "$deviceName added to ❤️"
-
-            // After toggling, immediately reload the device list to get the new favorite state.
-            loadDevices()
 
             _uiState.update { it.copy(userMessage = message) }
         }

@@ -38,6 +38,8 @@ data class HomeUpdateUiState(
     val isFetchingPartitions: Boolean = false,
     val partitionSelectDialog: PartitionSelectDialogData? = null,
     val isStartingExtraction: Boolean = false,
-    val userMessage: String? = null
+    val userMessage: String? = null,
+    val changelogs: Map<String, String> = emptyMap(),
+    val loadingChangelogUrls: Set<String> = emptySet()
 )
 

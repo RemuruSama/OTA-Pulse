@@ -96,8 +96,35 @@ class BsDiffApplierTest {
         patch.put("BSDIFF40".toByteArray())
         writeBsdiffLong(patch, 100L)
         writeBsdiffLong(patch, 100L)
-        writeBsdiffLong(patch, 1_000_000_000L) // 1 GB exceeds 512 MB limit
+        writeBsdiffLong(patch, 1_000_000_000L) // 1 GB exceeds 128 MB limit
         BsDiffApplier.applyPatch(ByteArray(10), patch.array())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `applyPatch rejects zero-progress control tuples to prevent infinite loops`() {
+        val ctrlStream = ByteArrayOutputStream()
+        BZip2CompressorOutputStream(ctrlStream).use { bz ->
+            writeBsdiffLong(bz, 0L)
+            writeBsdiffLong(bz, 0L)
+            writeBsdiffLong(bz, 1L)
+        }
+        val ctrlBytes = ctrlStream.toByteArray()
+
+        val emptyBz = ByteArrayOutputStream().also { out ->
+            BZip2CompressorOutputStream(out).use { }
+        }.toByteArray()
+
+        val patch = ByteBuffer.allocate(32 + ctrlBytes.size + emptyBz.size * 2)
+            .order(ByteOrder.LITTLE_ENDIAN)
+        patch.put("BSDIFF40".toByteArray())
+        writeBsdiffLong(patch, ctrlBytes.size.toLong())
+        writeBsdiffLong(patch, emptyBz.size.toLong())
+        writeBsdiffLong(patch, 4L)
+        patch.put(ctrlBytes)
+        patch.put(emptyBz)
+        patch.put(emptyBz)
+
+        BsDiffApplier.applyPatch(ByteArray(4), patch.array())
     }
 
     private fun writeBsdiffLong(out: java.io.OutputStream, value: Long) {

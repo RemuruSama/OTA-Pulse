@@ -15,24 +15,17 @@ import java.security.MessageDigest
 object AppUpdateSecurity {
     private const val TAG = "AppUpdateSecurity"
     private const val EXPECTED_REPO_PREFIX = "/RemuruSama/OTA-Pulse/"
-
-    private val TRUSTED_GITHUB_HOSTS = setOf(
-        "github.com",
-        "api.github.com",
-        "objects.githubusercontent.com",
-        "release-assets.githubusercontent.com",
-        "github-releases.githubusercontent.com"
-    )
+    private const val EXPECTED_API_REPO_PREFIX = "/repos/RemuruSama/OTA-Pulse/"
 
     fun isTrustedUpdateUrl(url: String): Boolean {
         val parsed = url.trim().toHttpUrlOrNull() ?: return false
         if (!parsed.isHttps) return false
         val host = parsed.host.lowercase()
-        if (host == "github.com") {
-            return parsed.encodedPath.startsWith(EXPECTED_REPO_PREFIX, ignoreCase = true)
+        return when (host) {
+            "github.com" -> parsed.encodedPath.startsWith(EXPECTED_REPO_PREFIX, ignoreCase = true)
+            "api.github.com" -> parsed.encodedPath.startsWith(EXPECTED_API_REPO_PREFIX, ignoreCase = true)
+            else -> false
         }
-        if (host in TRUSTED_GITHUB_HOSTS) return true
-        return host.endsWith(".githubusercontent.com")
     }
 
     fun sanitizeApkFileName(version: String): String {

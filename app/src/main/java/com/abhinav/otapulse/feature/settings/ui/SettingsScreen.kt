@@ -130,7 +130,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val pm = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
-    val isIgnoringBattery = remember { pm.isIgnoringBatteryOptimizations(context.packageName) }
+    var isIgnoringBattery by remember { mutableStateOf(pm.isIgnoringBatteryOptimizations(context.packageName)) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        isIgnoringBattery = pm.isIgnoringBatteryOptimizations(context.packageName)
+    }
     
     val webViewVersion = remember {
         WebView.getCurrentWebViewPackage()?.versionName ?: context.getString(R.string.browser_webview_version_unavailable)

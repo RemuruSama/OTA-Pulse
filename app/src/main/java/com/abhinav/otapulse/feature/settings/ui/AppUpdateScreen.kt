@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -97,23 +98,39 @@ fun AppUpdateScreen(
     urlArg: String = "",
     changelogArg: String = "",
     onNavigateBack: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: AppUpdateViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val context = LocalContext.current
     val view = LocalView.current
-    val scope = rememberCoroutineScope()
-    val okHttpClient = remember { OkHttpClient() }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    var version by remember { mutableStateOf(versionArg) }
-    var url by remember { mutableStateOf(urlArg) }
-    var changelog by remember { mutableStateOf(changelogArg) }
+    LaunchedEffect(versionArg, urlArg, changelogArg) {
+        viewModel.initialize(versionArg, urlArg, changelogArg)
+    }
 
-    var isChecking by remember { mutableStateOf(false) }
-    var isDownloading by remember { mutableStateOf(false) }
-    var downloadProgress by remember { mutableStateOf(0) }
-    var downloadedFile by remember { mutableStateOf<File?>(null) }
-    var downloadError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(uiState.noNewerUpdateToast) {
+        if (uiState.noNewerUpdateToast) {
+            viewModel.consumeNoNewerUpdateToast()
+            Toast.makeText(context, context.getString(R.string.app_update_no_newer), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(uiState.downloadedFile) {
+        uiState.downloadedFile?.let { file ->
+            installApk(context, file)
+        }
+    }
+
+    val version = uiState.version
+    val url = uiState.url
+    val changelog = uiState.changelog
+    val isChecking = uiState.isChecking
+    val isDownloading = uiState.isDownloading
+    val downloadProgress = uiState.downloadProgress
+    val downloadedFile = uiState.downloadedFile
+    val downloadError = uiState.downloadError
 
     val currentVersion = remember {
         try {
@@ -203,17 +220,7 @@ fun AppUpdateScreen(
                         enabled = !isChecking,
                         onClick = {
                             view.haptic(HapticType.CLICK)
-                            isChecking = true
-                            GitHubUpdater.checkForUpdate(currentVersion, okHttpClient) { info ->
-                                isChecking = false
-                                if (info != null) {
-                                    version = info.version
-                                    url = info.downloadUrl
-                                    changelog = info.changelog
-                                } else {
-                                    Toast.makeText(context, context.getString(R.string.app_update_no_newer), Toast.LENGTH_SHORT).show()
-                                }
-                            }
+                            viewModel.checkForUpdate(currentVersion)
                         },
                         modifier = Modifier.fillMaxWidth(0.8f)
                     )
@@ -361,6 +368,10 @@ fun AppUpdateScreen(
                                         text = "Download via Browser",
                                         onClick = {
                                             view.haptic(HapticType.CLICK)
+                                            if (!com.abhinav.otapulse.core.network.AppUpdateSecurity.isTrustedUpdateUrl(url)) {
+                                                Toast.makeText(context, context.getString(R.string.app_update_err_browser), Toast.LENGTH_SHORT).show()
+                                                return@OtaOutlinedButton
+                                            }
                                             try {
                                                 context.openExternalBrowser(url)
                                             } catch (e: Exception) {
@@ -396,45 +407,7 @@ fun AppUpdateScreen(
                                 icon = Icons.Rounded.Download,
                                 onClick = {
                                     view.haptic(HapticType.CLICK)
-                                    if (!com.abhinav.otapulse.core.network.AppUpdateSecurity.isTrustedUpdateUrl(url)) {
-                                        downloadError = "Untrusted update download URL"
-                                        return@OtaPrimaryButton
-                                    }
-                                    val downloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                                    if (downloadsDir == null) {
-                                        downloadError = "Downloads directory unavailable"
-                                        return@OtaPrimaryButton
-                                    }
-                                    val fileName = com.abhinav.otapulse.core.network.AppUpdateSecurity.sanitizeApkFileName(version)
-                                    val targetFile = File(downloadsDir, fileName)
-                                    if (!targetFile.canonicalPath.startsWith(downloadsDir.canonicalPath + File.separator)) {
-                                        downloadError = "Invalid download target path"
-                                        return@OtaPrimaryButton
-                                    }
-
-                                    isDownloading = true
-                                    downloadError = null
-
-                                    scope.launch {
-                                        AppUpdateDownloader.downloadApk(url, targetFile, okHttpClient)
-                                            .collect { state ->
-                                                when (state) {
-                                                    is AppUpdateDownloader.DownloadState.Downloading -> {
-                                                        downloadProgress = state.progress
-                                                    }
-                                                    is AppUpdateDownloader.DownloadState.Success -> {
-                                                        isDownloading = false
-                                                        downloadedFile = state.file
-                                                        installApk(context, state.file)
-                                                    }
-                                                    is AppUpdateDownloader.DownloadState.Error -> {
-                                                        isDownloading = false
-                                                        downloadError = state.exception.message ?: "Unknown error"
-                                                    }
-                                                    else -> {}
-                                                }
-                                            }
-                                    }
+                                    viewModel.startDownload()
                                 },
                                 modifier = Modifier.weight(1f)
                             )

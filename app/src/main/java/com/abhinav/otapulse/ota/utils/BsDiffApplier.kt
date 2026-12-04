@@ -15,7 +15,7 @@ object BsDiffApplier {
     private const val HEADER_SIZE = 32
     private val SIGNATURE = "BSDIFF40".toByteArray(Charsets.US_ASCII)
 
-    private const val MAX_NEW_SIZE = 512L * 1024 * 1024 // 512 MB safety limit for partition patches
+    private const val MAX_NEW_SIZE = 128L * 1024 * 1024 // 128 MB safety limit for partition patches
 
     /**
      * Applies a bsdiff patch to [oldData] and returns the [newData].
@@ -64,7 +64,7 @@ object BsDiffApplier {
                         (remainingAfterHeader - ctrlBlockLen - diffBlockLen).toInt()
                     )
                 ).use { extraStream ->
-                    var oldOffset = 0
+                    var oldOffset = 0L
                     var newOffset = 0
 
                     val ctrlBuf = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
@@ -75,6 +75,10 @@ object BsDiffApplier {
                         val addLen = readStreamLong(ctrlStream, ctrlBuf)
                         val copyLen = readStreamLong(ctrlStream, ctrlBuf)
                         val offsetChange = readStreamLong(ctrlStream, ctrlBuf)
+
+                        if (addLen == 0L && copyLen == 0L) {
+                            throw IllegalArgumentException("Corrupt patch: zero-progress control tuple")
+                        }
 
                         if (addLen < 0 || addLen > newSize - newOffset) {
                             throw IllegalArgumentException("Corrupt patch: invalid addLen ($addLen)")
@@ -89,14 +93,16 @@ object BsDiffApplier {
                             if (bytesRead == -1) throw IllegalArgumentException("Unexpected EOF in diff stream")
                             for (j in 0 until bytesRead) {
                                 val currentOldPos = oldOffset + chunkOffset + j
-                                val oldVal = if (currentOldPos in oldData.indices) oldData[currentOldPos] else 0
+                                val oldVal = if (currentOldPos in 0L until oldData.size.toLong()) {
+                                    oldData[currentOldPos.toInt()]
+                                } else 0
                                 newData[newOffset + chunkOffset + j] = (oldVal + chunkBuf[j]).toByte()
                             }
                             chunkOffset += bytesRead
                             addRemaining -= bytesRead
                         }
                         newOffset += addLen.toInt()
-                        oldOffset += addLen.toInt()
+                        oldOffset = safeAddLong(oldOffset, addLen)
 
                         if (copyLen < 0 || copyLen > newSize - newOffset) {
                             throw IllegalArgumentException("Corrupt patch: invalid copyLen ($copyLen)")
@@ -110,13 +116,21 @@ object BsDiffApplier {
                             extraRead += read
                         }
                         newOffset += copyLen.toInt()
-                        oldOffset += offsetChange.toInt()
+                        oldOffset = safeAddLong(oldOffset, offsetChange)
                     }
                 }
             }
         }
 
         return newData
+    }
+
+    private fun safeAddLong(a: Long, b: Long): Long {
+        return try {
+            Math.addExact(a, b)
+        } catch (_: ArithmeticException) {
+            if (b > 0) Long.MAX_VALUE else Long.MIN_VALUE
+        }
     }
 
     private fun readBsdiffLong(buf: ByteBuffer): Long {

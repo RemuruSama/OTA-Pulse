@@ -68,6 +68,8 @@ class ArbLookupService @Inject constructor(private val arbChecker: ArbChecker) {
             }
             arbInfo?.let { cache[trimmedSource] = it }
             arbInfo
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "ARB lookup failed for $trimmedSource", e)
             null

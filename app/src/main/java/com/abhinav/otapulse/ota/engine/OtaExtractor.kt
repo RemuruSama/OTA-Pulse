@@ -75,8 +75,7 @@ class OtaExtractor(private val context: Context) {
         val localUri: Uri? = null,
         val localPayloadFile: java.io.File? = null,
         val localPayloadOffset: Long? = null,
-        val localPayloadSize: Long? = null,
-        var sourceFile: java.io.File? = null
+        val localPayloadSize: Long? = null
     )
 
     // ── Step 1: fetch & parse OTA metadata ───────────────────────────────────
@@ -100,6 +99,7 @@ class OtaExtractor(private val context: Context) {
                 ?: continue
 
             val dataOffset = zipParser.resolveDataOffset(entry)
+            require(entry.compressedSize > 0L) { "Empty metadata entry: $candidateName" }
             val metaText = String(
                 http.fetchBytes(url, dataOffset, dataOffset + entry.compressedSize - 1),
                 Charsets.UTF_8
@@ -303,16 +303,17 @@ class OtaExtractor(private val context: Context) {
         session: Session,
         partitionName: String,
         file: java.io.File,
+        sourceFile: java.io.File? = null,
         onProgress: suspend (ExtractionState) -> Unit = {}
     ): ExtractionState = withContext(Dispatchers.IO) {
-        val rawResume = stateStore.load(partitionName)
+        val rawResume = stateStore.load(partitionName, session.url)
 
         val resume = if (rawResume != null && file.exists() && file.length() >= rawResume.bytesWritten) {
             // Truncate file to exact verified byte boundary to eliminate uncommitted buffer drift
             java.io.RandomAccessFile(file, "rw").use { it.setLength(rawResume.bytesWritten) }
             rawResume
         } else {
-            stateStore.clear(partitionName)
+            stateStore.clear(partitionName, session.url)
             file.takeIf { it.exists() }?.delete()
             null
         }
@@ -321,7 +322,7 @@ class OtaExtractor(private val context: Context) {
         val outputStream = java.io.BufferedOutputStream(java.io.FileOutputStream(file, resume != null), 1024 * 1024)
 
         outputStream.use { os ->
-            extract(session, partitionName, os, onProgress)
+            extract(session, partitionName, os, sourceFile, onProgress)
         }
     }
 
@@ -329,10 +330,11 @@ class OtaExtractor(private val context: Context) {
         session: Session,
         partitionName: String,
         output: java.io.OutputStream,
+        sourceFile: java.io.File? = null,
         onProgress: suspend (ExtractionState) -> Unit = {}
     ): ExtractionState = withContext(Dispatchers.IO) {
-        val resume = stateStore.load(partitionName)
-        val sourceReader = session.sourceFile?.let { FileSourceReader(it) }
+        val resume = stateStore.load(partitionName, session.url)
+        val sourceReader = sourceFile?.let { FileSourceReader(it) }
 
         val finalState = try {
             if (session.extractor != null) {
@@ -349,7 +351,7 @@ class OtaExtractor(private val context: Context) {
                     resumeState = resume
                 ) { done, total, opIdx ->
                     val state = ExtractionState(partitionName, opIdx, done, total)
-                    stateStore.save(state)
+                    stateStore.save(state, session.url)
                     onProgress(state)
                 }
             } else if (session.localPayloadOffset != null && session.localPayloadSize != null && session.localUri != null) {
@@ -366,7 +368,7 @@ class OtaExtractor(private val context: Context) {
                         resumeState = resume
                     ) { done, total, opIdx ->
                         val state = ExtractionState(partitionName, opIdx, done, total)
-                        stateStore.save(state)
+                        stateStore.save(state, session.url)
                         onProgress(state)
                     }
                 }
@@ -386,7 +388,7 @@ class OtaExtractor(private val context: Context) {
                         resumeState = resume
                     ) { done, total, opIdx ->
                         val state = ExtractionState(partitionName, opIdx, done, total)
-                        stateStore.save(state)
+                        stateStore.save(state, session.url)
                         onProgress(state)
                     }
                 }
@@ -394,7 +396,7 @@ class OtaExtractor(private val context: Context) {
         } finally {
             sourceReader?.close()
         }
-        stateStore.clear(partitionName)
+        stateStore.clear(partitionName, session.url)
         finalState
     }
 
@@ -403,12 +405,21 @@ class OtaExtractor(private val context: Context) {
         private val channel = raf.channel
 
         override fun readBlocks(startBlock: Long, numBlocks: Long, blockSize: Long): ByteArray {
-            val length = (numBlocks * blockSize).toInt()
+            require(startBlock >= 0L && numBlocks >= 0L && blockSize > 0L) {
+                "Invalid block range: start=$startBlock, num=$numBlocks, blockSize=$blockSize"
+            }
+            val byteLength = Math.multiplyExact(numBlocks, blockSize)
+            val maxReadBytes = 128L * 1024 * 1024
+            require(byteLength in 0L..maxReadBytes) {
+                "Source read exceeds maximum size: $byteLength"
+            }
+            val length = byteLength.toInt()
             val data = ByteArray(length)
             val buffer = java.nio.ByteBuffer.wrap(data)
+            val startOffset = Math.multiplyExact(startBlock, blockSize)
             var totalRead = 0
             while (totalRead < length) {
-                val read = channel.read(buffer, startBlock * blockSize + totalRead)
+                val read = channel.read(buffer, startOffset + totalRead)
                 if (read <= 0) error("Unexpected EOF while reading source partition.")
                 totalRead += read
             }
@@ -420,8 +431,8 @@ class OtaExtractor(private val context: Context) {
         }
     }
 
-    fun clearExtractionState(partitionName: String) {
-        stateStore.clear(partitionName)
+    fun clearExtractionState(partitionName: String, sourceKey: String = "") {
+        stateStore.clear(partitionName, sourceKey)
     }
 
     private fun leShort(bytes: ByteArray, offset: Int): Int =

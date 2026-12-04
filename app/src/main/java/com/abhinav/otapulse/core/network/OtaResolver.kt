@@ -115,7 +115,7 @@ object OtaResolver {
             readTimeout = 15000
             requestMethod = method
             
-            if (com.abhinav.otapulse.feature.downloads.data.DownloadManager.isDownloadCheckUrl(url.toString())) {
+            if (OtaUrlUtils.isDownloadCheckUrl(url.toString())) {
                 setRequestProperty("userId", "oplus-ota|16002018")
                 setRequestProperty("User-Agent", "okhttp/3.12.12")
             }

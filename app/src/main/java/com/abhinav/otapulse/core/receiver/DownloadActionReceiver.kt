@@ -7,7 +7,7 @@ import com.abhinav.otapulse.core.download.OkHttpDownloadEngine
 import com.abhinav.otapulse.core.model.toDownloadInfo
 import com.abhinav.otapulse.core.notifications.DownloadNotificationHelper
 import dagger.hilt.android.AndroidEntryPoint
-import java.io.File
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -78,7 +78,8 @@ class DownloadActionReceiver : BroadcastReceiver() {
         }
 
         val action = intent.action
-        
+        val pendingResult = goAsync()
+
         if (action == ACTION_START_OTA_DOWNLOAD) {
             val otaUpdate = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
                 intent.getParcelableExtra(EXTRA_OTA_UPDATE, com.abhinav.otapulse.core.model.OtaUpdate::class.java)
@@ -89,49 +90,60 @@ class DownloadActionReceiver : BroadcastReceiver() {
             val deviceName = intent.getStringExtra(EXTRA_DEVICE_NAME) ?: "Unknown Device"
             val regionName = intent.getStringExtra(EXTRA_REGION_NAME) ?: "GLO"
             val notifId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, 301)
-            
-            if (otaUpdate != null) {
-                downloadManager.enqueueDownload(otaUpdate, deviceName, regionName)
-                
-                // Close the notification panel if possible on pre-Android 12 (deprecated & forbidden on API 31+)
-                if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
-                    @Suppress("DEPRECATION")
-                    @android.annotation.SuppressLint("MissingPermission")
-                    runCatching {
-                        context.sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
-                    }
+
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+                @Suppress("DEPRECATION")
+                @android.annotation.SuppressLint("MissingPermission")
+                runCatching {
+                    context.sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
                 }
-                
-                // Cancel the original software update notification since we're acting on it
-                notificationHelper.cancelNotification(notifId)
+            }
+
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+                try {
+                    if (otaUpdate != null) {
+                        downloadManager.enqueueDownload(otaUpdate, deviceName, regionName)
+                        notificationHelper.cancelNotification(notifId)
+                    }
+                } finally {
+                    pendingResult.finish()
+                }
             }
             return
         }
 
         val downloadId = intent.getIntExtra(EXTRA_DOWNLOAD_ID, -1)
-        if (downloadId == -1) return
-
-        var shouldUpdateNotificationAfterAction = false
-
-        when (action) {
-            ACTION_PAUSE_DOWNLOAD -> {
-                engine.pause(downloadId)
-                shouldUpdateNotificationAfterAction = true
-            }
-            ACTION_RESUME_DOWNLOAD -> {
-                engine.resume(downloadId)
-                shouldUpdateNotificationAfterAction = true
-            }
-            ACTION_CANCEL_DOWNLOAD -> {
-                engine.cancel(downloadId)
-                notificationHelper.cancelNotification(downloadId)
-            }
+        if (downloadId == -1) {
+            pendingResult.finish()
+            return
         }
 
-        if (shouldUpdateNotificationAfterAction) {
-            // Get the latest download info synchronously and update the notification.
-            engine.getDownload(downloadId)?.let { record ->
-                notificationHelper.showProgressNotification(record.toDownloadInfo())
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                var shouldUpdateNotificationAfterAction = false
+
+                when (action) {
+                    ACTION_PAUSE_DOWNLOAD -> {
+                        engine.pause(downloadId)
+                        shouldUpdateNotificationAfterAction = true
+                    }
+                    ACTION_RESUME_DOWNLOAD -> {
+                        engine.resume(downloadId)
+                        shouldUpdateNotificationAfterAction = true
+                    }
+                    ACTION_CANCEL_DOWNLOAD -> {
+                        engine.cancel(downloadId)
+                        notificationHelper.cancelNotification(downloadId)
+                    }
+                }
+
+                if (shouldUpdateNotificationAfterAction) {
+                    engine.getDownload(downloadId)?.let { record ->
+                        notificationHelper.showProgressNotification(record.toDownloadInfo())
+                    }
+                }
+            } finally {
+                pendingResult.finish()
             }
         }
     }
