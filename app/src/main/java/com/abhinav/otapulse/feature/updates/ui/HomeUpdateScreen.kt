@@ -148,7 +148,9 @@ import com.abhinav.otapulse.ota.changelog.OtaChangelogParser
 import io.noties.markwon.Markwon
 import com.abhinav.otapulse.feature.devicecatalog.ui.OtaDetailsSheet
 import com.abhinav.otapulse.feature.otatools.ui.JsonOutputActivity
+import com.abhinav.otapulse.navigation.LocalBottomBarController
 import com.abhinav.otapulse.navigation.LocalNavBarHeight
+import com.abhinav.otapulse.navigation.Screen
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -221,6 +223,17 @@ fun HomeUpdateContent(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val scrollState = rememberScrollState()
     val reduceMotion = LocalReduceMotion.current
+    val bottomBarController = LocalBottomBarController.current
+
+    LaunchedEffect(bottomBarController) {
+        bottomBarController?.scrollToTopEvents?.collect { route ->
+            if (route == Screen.HomeUpdate.route) {
+                scrollBehavior.state.heightOffset = 0f
+                scrollBehavior.state.contentOffset = 0f
+                scrollState.scrollToRespectingMotion(0, reduceMotion)
+            }
+        }
+    }
     var resultsOffsetY by remember { mutableIntStateOf(0) }
     var previousLoading by remember { mutableStateOf(uiState.isLoading) }
     var previousResults by remember { mutableStateOf(uiState.multiResults) }
@@ -265,6 +278,7 @@ fun HomeUpdateContent(
     Scaffold(
         modifier = modifier
             .fillMaxSize()
+            .then(bottomBarController?.let { Modifier.nestedScroll(it.nestedScrollConnection) } ?: Modifier)
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {

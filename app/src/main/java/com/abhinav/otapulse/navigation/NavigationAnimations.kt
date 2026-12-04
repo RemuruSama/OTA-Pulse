@@ -77,44 +77,82 @@ object NavigationAnimations {
                 slideOutHorizontally(animationSpec = OtaPulseMotion.NavSlideSpring) { fullWidth -> fullWidth }
     }
 
-    // ── Bottom Nav (Fade Through) ─────────────────────────────────────────
+    // ── Bottom Nav (Directional Slide + Fade, YouTube-style) ────────────────
 
-    /**
-     * Fade Through enter: incoming screen fades in and subtly scales up from 0.98f,
-     * with a clean 220ms curve that feels lightweight and instantaneous at 120Hz.
-     */
-    fun bottomNavEnterTransition(): EnterTransition {
-        return fadeIn(
-            animationSpec = tween(durationMillis = 220, delayMillis = 35, easing = LinearOutSlowInEasing)
-        ) + scaleIn(
-            initialScale = 0.98f,
-            animationSpec = tween(durationMillis = 220, delayMillis = 35, easing = LinearOutSlowInEasing)
-        )
+    private val tabOrder = listOf(
+        Screen.HomeUpdate.route,
+        Screen.DeviceCatalog.route,
+        Screen.OtaTools.route,
+        Screen.About.route,
+        Screen.Settings.route
+    )
+
+    private fun tabDirection(initialRoute: String?, targetRoute: String?): Int {
+        val fromIdx = tabOrder.indexOf(initialRoute)
+        val toIdx = tabOrder.indexOf(targetRoute)
+        if (fromIdx == -1 || toIdx == -1 || fromIdx == toIdx) return 0
+        return if (toIdx > fromIdx) 1 else -1
     }
 
     /**
-     * Fade Through exit: outgoing screen fades out smoothly in 150ms without delay,
-     * clearing the canvas for the incoming screen.
+     * Directional slide + fade enter for top-level bottom nav tabs.
+     * Slides subtly from right when moving to a higher-index tab, or from left when moving back.
      */
-    fun bottomNavExitTransition(): ExitTransition {
-        return fadeOut(
-            animationSpec = tween(durationMillis = 150, easing = FastOutLinearInEasing)
+    fun bottomNavEnterTransition(
+        initialRoute: String? = null,
+        targetRoute: String? = null
+    ): EnterTransition {
+        val dir = tabDirection(initialRoute, targetRoute)
+        val fade = fadeIn(
+            animationSpec = tween(durationMillis = 220, easing = LinearOutSlowInEasing)
         )
+        return if (dir != 0) {
+            fade + slideInHorizontally(
+                animationSpec = OtaPulseMotion.NavSlideSpring,
+                initialOffsetX = { fullWidth -> dir * (fullWidth / 10) }
+            )
+        } else {
+            fade + scaleIn(
+                initialScale = 0.98f,
+                animationSpec = tween(durationMillis = 220, delayMillis = 35, easing = LinearOutSlowInEasing)
+            )
+        }
+    }
+
+    /**
+     * Directional slide + fade exit for top-level bottom nav tabs.
+     */
+    fun bottomNavExitTransition(
+        initialRoute: String? = null,
+        targetRoute: String? = null
+    ): ExitTransition {
+        val dir = tabDirection(initialRoute, targetRoute)
+        val fade = fadeOut(
+            animationSpec = tween(durationMillis = 160, easing = FastOutLinearInEasing)
+        )
+        return if (dir != 0) {
+            fade + slideOutHorizontally(
+                animationSpec = tween(durationMillis = 180, easing = FastOutLinearInEasing),
+                targetOffsetX = { fullWidth -> -dir * (fullWidth / 12) }
+            )
+        } else {
+            fade
+        }
     }
 
     // ── Context-Aware Top-Level Transitions ───────────────────────────────
 
-    fun topLevelEnterTransition(initialRoute: String?): EnterTransition =
-        if (initialRoute in topLevelRoutes) bottomNavEnterTransition() else defaultEnterTransition()
+    fun topLevelEnterTransition(initialRoute: String?, targetRoute: String? = null): EnterTransition =
+        if (initialRoute in topLevelRoutes) bottomNavEnterTransition(initialRoute, targetRoute) else defaultEnterTransition()
 
-    fun topLevelExitTransition(targetRoute: String?): ExitTransition =
-        if (targetRoute in topLevelRoutes) bottomNavExitTransition() else defaultExitTransition()
+    fun topLevelExitTransition(targetRoute: String?, initialRoute: String? = null): ExitTransition =
+        if (targetRoute in topLevelRoutes) bottomNavExitTransition(initialRoute, targetRoute) else defaultExitTransition()
 
-    fun topLevelPopEnterTransition(initialRoute: String?): EnterTransition =
-        if (initialRoute in topLevelRoutes) bottomNavEnterTransition() else defaultPopEnterTransition()
+    fun topLevelPopEnterTransition(initialRoute: String?, targetRoute: String? = null): EnterTransition =
+        if (initialRoute in topLevelRoutes) bottomNavEnterTransition(initialRoute, targetRoute) else defaultPopEnterTransition()
 
-    fun topLevelPopExitTransition(targetRoute: String?): ExitTransition =
-        if (targetRoute in topLevelRoutes) bottomNavExitTransition() else defaultPopExitTransition()
+    fun topLevelPopExitTransition(targetRoute: String?, initialRoute: String? = null): ExitTransition =
+        if (targetRoute in topLevelRoutes) bottomNavExitTransition(initialRoute, targetRoute) else defaultPopExitTransition()
 
     // ── Predictive Back Transitions ───────────────────────────────────────
 

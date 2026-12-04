@@ -59,8 +59,12 @@ import com.abhinav.otapulse.core.common.haptic
 import com.abhinav.otapulse.core.ui.components.StaggeredItem
 import com.abhinav.otapulse.core.ui.components.OtaCard
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
+import com.abhinav.otapulse.core.ui.theme.LocalReduceMotion
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
+import com.abhinav.otapulse.core.ui.components.scrollToItemRespectingMotion
+import com.abhinav.otapulse.navigation.LocalBottomBarController
 import com.abhinav.otapulse.navigation.LocalNavBarHeight
+import com.abhinav.otapulse.navigation.Screen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,12 +82,25 @@ fun OtaToolsScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val listState = rememberLazyListState()
+    val reduceMotion = LocalReduceMotion.current
+    val bottomBarController = LocalBottomBarController.current
     var showSections by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { showSections = true }
+
+    LaunchedEffect(bottomBarController) {
+        bottomBarController?.scrollToTopEvents?.collect { route ->
+            if (route == Screen.OtaTools.route) {
+                scrollBehavior.state.heightOffset = 0f
+                scrollBehavior.state.contentOffset = 0f
+                listState.scrollToItemRespectingMotion(0, reduceMotion)
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier
             .fillMaxSize()
+            .then(bottomBarController?.let { Modifier.nestedScroll(it.nestedScrollConnection) } ?: Modifier)
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {

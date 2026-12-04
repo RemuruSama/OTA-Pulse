@@ -120,8 +120,10 @@ import com.abhinav.otapulse.core.ui.components.ErrorState
 import com.abhinav.otapulse.core.ui.components.FloatingSearchBar
 import com.abhinav.otapulse.core.ui.components.LoadingState
 import com.abhinav.otapulse.core.ui.components.SkeletonGrid
+import com.abhinav.otapulse.navigation.LocalBottomBarController
 import com.abhinav.otapulse.navigation.LocalNavBarFabOffset
 import com.abhinav.otapulse.navigation.LocalNavBarHeight
+import com.abhinav.otapulse.navigation.Screen
 import com.abhinav.otapulse.core.ui.components.OtaCard
 import com.abhinav.otapulse.core.ui.components.OtaOutlinedButton
 import com.abhinav.otapulse.core.ui.components.stackItemAppearance
@@ -157,6 +159,17 @@ fun DeviceCatalogScreen(
     val searchFocusRequester = remember { FocusRequester() }
     val listState = rememberLazyListState()
     val reduceMotion = com.abhinav.otapulse.core.ui.theme.LocalReduceMotion.current
+    val bottomBarController = LocalBottomBarController.current
+
+    LaunchedEffect(bottomBarController) {
+        bottomBarController?.scrollToTopEvents?.collect { route ->
+            if (route == Screen.DeviceCatalog.route) {
+                scrollBehavior.state.heightOffset = 0f
+                scrollBehavior.state.contentOffset = 0f
+                listState.scrollToItemRespectingMotion(0, reduceMotion)
+            }
+        }
+    }
     var previousSearchFilter by remember { mutableStateOf(uiState.selectedBrand to uiState.searchQuery) }
     val sessionKey = remember(uiState.selectedBrand, uiState.searchQuery) {
         "${uiState.selectedBrand}_${uiState.searchQuery}"
@@ -202,6 +215,7 @@ fun DeviceCatalogScreen(
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
+            .then(bottomBarController?.let { Modifier.nestedScroll(it.nestedScrollConnection) } ?: Modifier)
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {

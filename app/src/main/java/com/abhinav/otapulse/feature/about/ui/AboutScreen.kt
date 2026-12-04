@@ -124,7 +124,11 @@ import com.abhinav.otapulse.core.ui.components.OtaCard
 import com.abhinav.otapulse.core.ui.components.StaggeredItem
 import com.abhinav.otapulse.core.ui.components.OtaPrimaryButton
 import com.abhinav.otapulse.core.ui.components.OtaTonalButton
+import com.abhinav.otapulse.core.ui.components.scrollToRespectingMotion
+import com.abhinav.otapulse.core.ui.theme.LocalReduceMotion
+import com.abhinav.otapulse.navigation.LocalBottomBarController
 import com.abhinav.otapulse.navigation.LocalNavBarHeight
+import com.abhinav.otapulse.navigation.Screen
 import com.abhinav.otapulse.core.ui.components.OtaTopAppBar
 import com.abhinav.otapulse.core.ui.theme.OtaPulseTheme
 
@@ -204,9 +208,23 @@ fun AboutScreen(
         showSections = true
     }
 
+    val scrollState = rememberScrollState()
+    val reduceMotion = LocalReduceMotion.current
+    val bottomBarController = LocalBottomBarController.current
+    LaunchedEffect(bottomBarController) {
+        bottomBarController?.scrollToTopEvents?.collect { route ->
+            if (route == Screen.About.route) {
+                scrollBehavior.state.heightOffset = 0f
+                scrollBehavior.state.contentOffset = 0f
+                scrollState.scrollToRespectingMotion(0, reduceMotion)
+            }
+        }
+    }
+
     Scaffold(
         modifier = modifier
             .fillMaxSize()
+            .then(bottomBarController?.let { Modifier.nestedScroll(it.nestedScrollConnection) } ?: Modifier)
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
@@ -220,7 +238,7 @@ fun AboutScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally

@@ -38,14 +38,18 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -54,8 +58,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +69,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +81,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,8 +91,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -127,11 +139,13 @@ import com.abhinav.otapulse.feature.downloads.domain.DownloadRepository
 import com.abhinav.otapulse.feature.settings.AppUpdateRepository
 import com.abhinav.otapulse.feature.settings.ui.SupportDeveloperDialog
 import com.abhinav.otapulse.navigation.BottomNavItem
+import com.abhinav.otapulse.navigation.LocalBottomBarController
 import com.abhinav.otapulse.navigation.LocalNavBarFabOffset
 import com.abhinav.otapulse.navigation.LocalNavBarHeight
 import com.abhinav.otapulse.navigation.OtaPulseNavGraph
 import com.abhinav.otapulse.navigation.Screen
 import com.abhinav.otapulse.navigation.otaPulseBottomNavItems
+import com.abhinav.otapulse.navigation.rememberBottomBarState
 import kotlinx.coroutines.flow.Flow
 
 private const val TAG = "OtaPulseApp"
@@ -147,8 +161,22 @@ fun OtaPulseApp(
     val themeSettings by themePreferences.themeSettingsFlow.collectAsStateWithLifecycle(initialValue = themePreferences.getThemeSettings())
     val appSettings by appSettingsPreferences.appSettingsFlow.collectAsStateWithLifecycle(initialValue = appSettingsPreferences.getAppSettings())
     val downloads by downloadRepository.allDownloads.collectAsStateWithLifecycle(initialValue = emptyList())
-    val isDownloading = remember(downloads) {
-        downloads.any { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED }
+    val activeDownloads = remember(downloads) {
+        downloads.filter { it.status == DownloadStatus.DOWNLOADING || it.status == DownloadStatus.QUEUED }
+    }
+    val isDownloading = activeDownloads.isNotEmpty()
+    val downloadProgress: Float? = remember(activeDownloads) {
+        if (activeDownloads.isEmpty()) null
+        else {
+            val total = activeDownloads.sumOf { it.totalBytes.coerceAtLeast(0L) }
+            if (total > 0L) {
+                (activeDownloads.sumOf { it.downloadedBytes.coerceAtLeast(0L) }.toFloat() / total.toFloat())
+                    .coerceIn(0f, 1f)
+            } else {
+                val avg = activeDownloads.map { it.progress }.filter { it in 0..100 }
+                if (avg.isNotEmpty()) (avg.average().toFloat() / 100f).coerceIn(0f, 1f) else null
+            }
+        }
     }
 
     val navController = rememberNavController()
@@ -156,6 +184,12 @@ fun OtaPulseApp(
     val currentDestination = navBackStackEntry?.destination
     val currentRoute = currentDestination?.route
     val context = LocalContext.current
+    val bottomBarState = rememberBottomBarState()
+    val isWideScreen = LocalConfiguration.current.screenWidthDp >= 600
+
+    LaunchedEffect(currentRoute) {
+        bottomBarState.show()
+    }
 
     var whatsNewData by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showSupportDeveloperDialog by remember { mutableStateOf(false) }
@@ -214,9 +248,9 @@ fun OtaPulseApp(
     }
     val showBottomBar = currentRoute in topLevelRoutes || currentRoute == null
 
-    // The global downloads FAB is shown on Home and OtaTools destinations only.
-    // About, Settings, and DeviceCatalog each have their own controls or no FAB.
-    val showFab = showBottomBar &&
+    // The global downloads action is shown on Home and OtaTools destinations only.
+    // About, Settings, and DeviceCatalog each have their own controls or no action.
+    val showDownloadsAction = showBottomBar &&
         currentDestination?.route != Screen.About.route &&
         currentDestination?.route != Screen.Settings.route &&
         currentDestination?.route != Screen.DeviceCatalog.route
@@ -225,11 +259,29 @@ fun OtaPulseApp(
     // so every screen can reference a single, accurate value.
     var bottomBarHeightPx by remember { mutableStateOf(0) }
     val density = LocalDensity.current
-    val navBarHeight: Dp = remember(bottomBarHeightPx, density) {
-        with(density) { bottomBarHeightPx.toDp() }
+    val navBarHeight: Dp = remember(bottomBarHeightPx, density, isWideScreen) {
+        if (isWideScreen) 0.dp else with(density) { bottomBarHeightPx.toDp() }
     }
     // FABs that need to clear the bar get a bit of extra breathing room
     val fabOffset: Dp = remember(navBarHeight) { navBarHeight + 8.dp }
+    val isHolographic = themeSettings.themeMode == ThemeMode.HOLOGRAPHIC
+    val navigateToTab: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    val onQuickAction: (Screen) -> Unit = { screen ->
+        when (screen) {
+            Screen.DeviceCatalog -> navController.navigate(Screen.Watchlist.route)
+            Screen.HomeUpdate -> navController.navigate(Screen.History.route)
+            Screen.OtaTools, Screen.Settings -> navController.navigate(Screen.Downloads.route)
+            else -> Unit
+        }
+    }
 
     OtaPulseTheme(
         themeMode = themeSettings.themeMode,
@@ -246,7 +298,8 @@ fun OtaPulseApp(
       com.abhinav.otapulse.core.ui.theme.MotionProvider {
         CompositionLocalProvider(
             LocalNavBarHeight provides navBarHeight,
-            LocalNavBarFabOffset provides fabOffset
+            LocalNavBarFabOffset provides fabOffset,
+            LocalBottomBarController provides bottomBarState
         ) {
         Box(
             modifier = Modifier
@@ -259,61 +312,122 @@ fun OtaPulseApp(
                 contentColor = MaterialTheme.colorScheme.onBackground,
                 contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
                 floatingActionButton = {
-                    AnimatedVisibility(
-                        visible = showFab,
-                        enter = scaleIn() + fadeIn(),
-                        exit = scaleOut() + fadeOut()
-                    ) {
-                        FloatingActionButton(
-                            onClick = { navController.navigate(Screen.Downloads.route) },
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            shape = CircleShape,
-                            // Offset upward by the full measured bar height so the FAB clears the pill
-                            modifier = Modifier.padding(bottom = fabOffset)
+                    if (!isWideScreen) {
+                        AnimatedVisibility(
+                            visible = showDownloadsAction && bottomBarState.isVisible,
+                            enter = scaleIn() + fadeIn(),
+                            exit = scaleOut() + fadeOut()
                         ) {
-                            BadgedBox(
-                                badge = {
-                                    if (isDownloading) {
-                                        Badge()
-                                    }
-                                }
+                            FloatingActionButton(
+                                onClick = { navController.navigate(Screen.Downloads.route) },
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                shape = CircleShape,
+                                // Offset upward by the full measured bar height so the FAB clears the pill
+                                modifier = Modifier.padding(bottom = fabOffset)
                             ) {
-                                Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.tools_active_downloads_title))
+                                BadgedBox(
+                                    badge = {
+                                        if (isDownloading) {
+                                            Badge()
+                                        }
+                                    }
+                                ) {
+                                    Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.tools_active_downloads_title))
+                                }
                             }
                         }
                     }
                 }
             ) { innerPadding ->
-                OtaPulseNavGraph(
-                    navController = navController,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                )
+                if (isWideScreen) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        AnimatedVisibility(
+                            visible = showBottomBar,
+                            enter = expandHorizontally() + fadeIn(),
+                            exit = shrinkHorizontally() + fadeOut()
+                        ) {
+                            OtaPulseNavigationRail(
+                                currentDestination = currentDestination,
+                                isHolographic = isHolographic,
+                                items = visibleBottomNavItems,
+                                showDownloadsAction = showDownloadsAction,
+                                isDownloading = isDownloading,
+                                downloadProgress = downloadProgress,
+                                onTabClick = { item, selected ->
+                                    if (selected) {
+                                        bottomBarState.emitScrollToTop(item.screen.route)
+                                    } else {
+                                        navigateToTab(item.screen.route)
+                                    }
+                                },
+                                onTabLongClick = { item -> onQuickAction(item.screen) },
+                                onDownloadsClick = { navController.navigate(Screen.Downloads.route) }
+                            )
+                        }
+                        OtaPulseNavGraph(
+                            navController = navController,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        )
+                    }
+                } else {
+                    OtaPulseNavGraph(
+                        navController = navController,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    )
+                }
             }
 
-            // Overlay the floating bottom navigation bar directly on top of the page content
+            // Overlay the floating split bottom navigation bar directly on top of the page content
             // so the background and cards flow all the way to the bottom of the screen behind the pill.
             // onGloballyPositioned captures the rendered height so LocalNavBarHeight stays accurate.
-            AnimatedVisibility(
-                visible = showBottomBar,
-                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .onGloballyPositioned { coords ->
-                        if (coords.size.height != bottomBarHeightPx) {
-                            bottomBarHeightPx = coords.size.height
+            if (!isWideScreen) {
+                val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                AnimatedVisibility(
+                    visible = showBottomBar && bottomBarState.isVisible,
+                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .onGloballyPositioned { coords ->
+                            if (coords.size.height != bottomBarHeightPx) {
+                                bottomBarHeightPx = coords.size.height
+                            }
                         }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 4.dp,
+                                bottom = navBarsBottom + 12.dp
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        OtaPulseBottomBar(
+                            currentDestination = currentDestination,
+                            isHolographic = isHolographic,
+                            items = visibleBottomNavItems,
+                            onTabClick = { item, selected ->
+                                if (selected) {
+                                    bottomBarState.emitScrollToTop(item.screen.route)
+                                } else {
+                                    navigateToTab(item.screen.route)
+                                }
+                            },
+                            onTabLongClick = { item -> onQuickAction(item.screen) }
+                        )
                     }
-            ) {
-                OtaPulseBottomBar(
-                    navController = navController,
-                    currentDestination = currentDestination,
-                    isHolographic = themeSettings.themeMode == ThemeMode.HOLOGRAPHIC,
-                    items = visibleBottomNavItems
-                )
+                }
             }
 
             whatsNewData?.let { (version, changelog) ->
@@ -342,84 +456,186 @@ fun OtaPulseApp(
 
 @Composable
 private fun OtaPulseBottomBar(
-    navController: NavHostController,
     currentDestination: NavDestination?,
     isHolographic: Boolean,
-    items: List<BottomNavItem>
+    items: List<BottomNavItem>,
+    onTabClick: (BottomNavItem, Boolean) -> Unit,
+    onTabLongClick: (BottomNavItem) -> Unit
 ) {
     val reduceMotion = LocalReduceMotion.current
-    val navBarsBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val density = LocalDensity.current
+    val view = LocalView.current
     val holoConfig = OtaPulseTheme.holographicConfig
     val pillShape = CircleShape
 
-    Box(
-        modifier = Modifier
-            .padding(
-                start = 16.dp,
-                end = 16.dp,
-                top = 4.dp,
-                bottom = navBarsBottom + 12.dp
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        // Outer glow & container
-        val containerModifier = if (isHolographic) {
-            Modifier
-                .shadow(
-                    elevation = 16.dp,
-                    shape = pillShape,
-                    spotColor = HoloPrimary.copy(alpha = 0.5f),
-                    ambientColor = HoloSecondary.copy(alpha = 0.3f)
-                )
-                .holographicEdge(shape = pillShape, config = holoConfig)
-                .clip(pillShape)
-                .background(Color(0xFF0D0D1A).copy(alpha = 0.90f))
-        } else {
-            Modifier
-                .shadow(
-                    elevation = 8.dp,
-                    shape = pillShape,
-                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                    ambientColor = Color.Black.copy(alpha = 0.08f)
-                )
-                .clip(pillShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.94f))
-                .border(
-                    width = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    shape = pillShape
-                )
-        }
+    // Track (leftPx, widthPx, heightPx) of each tab inside the Row for the sliding pill indicator
+    val itemBounds = remember { mutableStateMapOf<String, Triple<Float, Float, Int>>() }
+    val selectedRoute = remember(currentDestination, items) {
+        items.firstOrNull { item ->
+            currentDestination?.hierarchy?.any { it.route == item.screen.route } == true
+        }?.screen?.route
+    }
+    var isDragging by remember { mutableStateOf(false) }
+    var dragHoveredRoute by remember { mutableStateOf<String?>(null) }
+    val activeRoute = dragHoveredRoute ?: selectedRoute
+    val activeBounds = activeRoute?.let { itemBounds[it] }
 
+    val indicatorOffsetX by animateDpAsState(
+        targetValue = with(density) { (activeBounds?.first ?: 0f).toDp() },
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else OtaPulseMotion.NavTabSpringDp,
+        label = "nav_indicator_offset_x"
+    )
+    val indicatorWidth by animateDpAsState(
+        targetValue = with(density) { (activeBounds?.second ?: 0f).toDp() },
+        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else OtaPulseMotion.NavTabSpringDp,
+        label = "nav_indicator_width"
+    )
+    val indicatorStretchX by animateFloatAsState(
+        targetValue = if (!reduceMotion && isDragging) 1.05f else 1f,
+        animationSpec = OtaPulseMotion.StackPressSpring,
+        label = "nav_indicator_stretch_x"
+    )
+    val indicatorStretchY by animateFloatAsState(
+        targetValue = if (!reduceMotion && isDragging) 0.96f else 1f,
+        animationSpec = OtaPulseMotion.StackPressSpring,
+        label = "nav_indicator_stretch_y"
+    )
+    val indicatorHeight = with(density) { (activeBounds?.third ?: 0).toDp() }
+
+    val containerModifier = if (isHolographic) {
+        Modifier
+            .shadow(
+                elevation = 16.dp,
+                shape = pillShape,
+                spotColor = HoloPrimary.copy(alpha = 0.5f),
+                ambientColor = HoloSecondary.copy(alpha = 0.3f)
+            )
+            .holographicEdge(shape = pillShape, config = holoConfig)
+            .clip(pillShape)
+            .background(Color(0xFF0D0D1A).copy(alpha = 0.90f))
+    } else {
+        Modifier
+            .shadow(
+                elevation = 8.dp,
+                shape = pillShape,
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                ambientColor = Color.Black.copy(alpha = 0.08f)
+            )
+            .clip(pillShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.94f))
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                shape = pillShape
+            )
+    }
+
+    val indicatorColor = if (isHolographic) {
+        HoloPrimary.copy(alpha = 0.28f)
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val indicatorBorder = if (isHolographic) {
+        BorderStroke(1.dp, Brush.horizontalGradient(listOf(HoloPrimary, HoloSecondary)))
+    } else {
+        null
+    }
+
+    fun findRouteAtX(xPx: Float): String? {
+        if (itemBounds.isEmpty()) return null
+        return itemBounds.entries.firstOrNull { (_, bounds) ->
+            xPx >= bounds.first && xPx <= bounds.first + bounds.second
+        }?.key ?: itemBounds.entries.minByOrNull { (_, bounds) ->
+            val center = bounds.first + bounds.second / 2f
+            kotlin.math.abs(xPx - center)
+        }?.key
+    }
+
+    Box(modifier = containerModifier) {
         Box(
-            modifier = containerModifier
+            modifier = Modifier
+                .padding(horizontal = 6.dp, vertical = 6.dp)
+                .pointerInput(items, selectedRoute) {
+                    var dragX = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { offset ->
+                            isDragging = true
+                            dragX = offset.x
+                            val hit = findRouteAtX(dragX)
+                            if (hit != null && hit != dragHoveredRoute) {
+                                dragHoveredRoute = hit
+                                if (hit != selectedRoute) {
+                                    view.haptic(HapticType.TICK)
+                                }
+                            }
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            dragX = (dragX + dragAmount).coerceIn(0f, size.width.toFloat())
+                            val hit = findRouteAtX(dragX)
+                            if (hit != null && hit != dragHoveredRoute) {
+                                dragHoveredRoute = hit
+                                view.haptic(HapticType.TICK)
+                            }
+                        },
+                        onDragEnd = {
+                            val targetRoute = dragHoveredRoute
+                            isDragging = false
+                            dragHoveredRoute = null
+                            if (targetRoute != null && targetRoute != selectedRoute) {
+                                items.firstOrNull { it.screen.route == targetRoute }?.let { targetItem ->
+                                    onTabClick(targetItem, false)
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            isDragging = false
+                            dragHoveredRoute = null
+                        }
+                    )
+                }
         ) {
+            if (activeBounds != null && indicatorWidth > 0.dp && indicatorHeight > 0.dp) {
+                Box(
+                    modifier = Modifier
+                        .offset(x = indicatorOffsetX)
+                        .width(indicatorWidth)
+                        .height(indicatorHeight)
+                        .graphicsLayer {
+                            scaleX = indicatorStretchX
+                            scaleY = indicatorStretchY
+                        }
+                        .clip(pillShape)
+                        .then(
+                            if (indicatorBorder != null) Modifier.border(indicatorBorder, pillShape) else Modifier
+                        )
+                        .background(indicatorColor)
+                )
+            }
+
             Row(
                 modifier = Modifier
                     .animateContentSize(
                         animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else OtaPulseMotion.NavTabEnterSpringSize
-                    )
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    ),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEach { item ->
-                    val selected = currentDestination?.hierarchy?.any { it.route == item.screen.route } == true
+                    val selected = item.screen.route == activeRoute
+                    val isActualSelected = item.screen.route == selectedRoute
                     OtaPulseBottomBarItem(
                         item = item,
                         selected = selected,
                         isHolographic = isHolographic,
-                        onClick = {
-                            if (!selected) {
-                                navController.navigate(item.screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                        onBoundsChanged = { x, w, h ->
+                            val existing = itemBounds[item.screen.route]
+                            if (existing == null || existing.first != x || existing.second != w || existing.third != h) {
+                                itemBounds[item.screen.route] = Triple(x, w, h)
                             }
-                        }
+                        },
+                        onClick = { onTabClick(item, isActualSelected) },
+                        onLongClick = { onTabLongClick(item) }
                     )
                 }
             }
@@ -427,12 +643,15 @@ private fun OtaPulseBottomBar(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun OtaPulseBottomBarItem(
     item: BottomNavItem,
     selected: Boolean,
     isHolographic: Boolean,
-    onClick: () -> Unit
+    onBoundsChanged: (Float, Float, Int) -> Unit,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val view = LocalView.current
     val reduceMotion = LocalReduceMotion.current
@@ -456,18 +675,6 @@ private fun OtaPulseBottomBarItem(
         label = "nav_item_padding"
     )
 
-    // Animated container background color
-    val targetContainerColor = when {
-        selected && isHolographic -> HoloPrimary.copy(alpha = 0.28f)
-        selected -> MaterialTheme.colorScheme.primaryContainer
-        else -> Color.Transparent
-    }
-    val containerColor by animateColorAsState(
-        targetValue = targetContainerColor,
-        animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else tween(durationMillis = 260, easing = FastOutSlowInEasing),
-        label = "nav_item_container_color"
-    )
-
     // Animated content/icon tint
     val targetContentColor = when {
         isHolographic -> if (selected) HoloSecondary else Color.White.copy(alpha = 0.65f)
@@ -487,31 +694,31 @@ private fun OtaPulseBottomBarItem(
         label = "nav_item_icon_scale"
     )
 
-    // Border highlight for selected item in holographic mode
-    val itemBorder = if (selected && isHolographic) {
-        BorderStroke(1.dp, Brush.horizontalGradient(listOf(HoloPrimary, HoloSecondary)))
-    } else {
-        null
-    }
-
     Box(
         modifier = Modifier
+            .onGloballyPositioned { coords ->
+                onBoundsChanged(
+                    coords.positionInParent().x,
+                    coords.size.width.toFloat(),
+                    coords.size.height
+                )
+            }
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
             }
             .clip(itemShape)
-            .then(
-                if (itemBorder != null) Modifier.border(itemBorder, itemShape) else Modifier
-            )
-            .background(color = containerColor)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = ripple(bounded = true, color = contentColor),
                 role = Role.Tab,
                 onClick = {
                     view.haptic(HapticType.TICK)
                     onClick()
+                },
+                onLongClick = {
+                    view.haptic(HapticType.HEAVY_CLICK)
+                    onLongClick()
                 }
             )
             .padding(
@@ -594,6 +801,215 @@ private fun OtaPulseBottomBarItem(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DockedDownloadsButton(
+    isHolographic: Boolean,
+    isDownloading: Boolean,
+    progress: Float?,
+    onClick: () -> Unit
+) {
+    val view = LocalView.current
+    val holoConfig = OtaPulseTheme.holographicConfig
+    val shape = CircleShape
+    val containerColor = if (isHolographic) {
+        Color(0xFF0D0D1A).copy(alpha = 0.90f)
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val contentColor = if (isHolographic) {
+        HoloSecondary
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
+
+    val containerModifier = if (isHolographic) {
+        Modifier
+            .shadow(
+                elevation = 16.dp,
+                shape = shape,
+                spotColor = HoloPrimary.copy(alpha = 0.5f),
+                ambientColor = HoloSecondary.copy(alpha = 0.3f)
+            )
+            .holographicEdge(shape = shape, config = holoConfig)
+            .clip(shape)
+            .background(containerColor)
+    } else {
+        Modifier
+            .shadow(
+                elevation = 8.dp,
+                shape = shape,
+                spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
+                ambientColor = Color.Black.copy(alpha = 0.08f)
+            )
+            .clip(shape)
+            .background(containerColor)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                shape = shape
+            )
+    }
+
+    Box(
+        modifier = containerModifier
+            .size(52.dp)
+            .clickable {
+                view.haptic(HapticType.CLICK)
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        if (isDownloading) {
+            if (progress != null) {
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.size(44.dp),
+                    color = contentColor,
+                    trackColor = contentColor.copy(alpha = 0.2f),
+                    strokeWidth = 2.5.dp,
+                    strokeCap = StrokeCap.Round
+                )
+            } else {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(44.dp),
+                    color = contentColor,
+                    trackColor = contentColor.copy(alpha = 0.2f),
+                    strokeWidth = 2.5.dp,
+                    strokeCap = StrokeCap.Round
+                )
+            }
+        }
+
+        BadgedBox(
+            badge = {
+                if (isDownloading) {
+                    Badge()
+                }
+            }
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Download,
+                contentDescription = stringResource(R.string.tools_active_downloads_title),
+                tint = contentColor,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun OtaPulseNavigationRail(
+    currentDestination: NavDestination?,
+    isHolographic: Boolean,
+    items: List<BottomNavItem>,
+    showDownloadsAction: Boolean,
+    isDownloading: Boolean,
+    downloadProgress: Float?,
+    onTabClick: (BottomNavItem, Boolean) -> Unit,
+    onTabLongClick: (BottomNavItem) -> Unit,
+    onDownloadsClick: () -> Unit
+) {
+    val view = LocalView.current
+    val holoConfig = OtaPulseTheme.holographicConfig
+    val railShape = RoundedCornerShape(28.dp)
+
+    val containerModifier = if (isHolographic) {
+        Modifier
+            .shadow(16.dp, railShape, spotColor = HoloPrimary.copy(alpha = 0.45f))
+            .holographicEdge(shape = railShape, config = holoConfig)
+            .clip(railShape)
+            .background(Color(0xFF0D0D1A).copy(alpha = 0.90f))
+    } else {
+        Modifier
+            .shadow(8.dp, railShape, spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+            .clip(railShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.94f))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f), railShape)
+    }
+
+    Column(
+        modifier = Modifier
+            .statusBarsPadding()
+            .padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier = containerModifier.padding(vertical = 10.dp, horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            items.forEach { item ->
+                val selected = currentDestination?.hierarchy?.any { it.route == item.screen.route } == true
+                val label = stringResource(id = item.labelRes)
+                val bgColor = when {
+                    selected && isHolographic -> HoloPrimary.copy(alpha = 0.28f)
+                    selected -> MaterialTheme.colorScheme.primaryContainer
+                    else -> Color.Transparent
+                }
+                val contentColor = when {
+                    isHolographic -> if (selected) HoloSecondary else Color.White.copy(alpha = 0.65f)
+                    selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(bgColor)
+                        .combinedClickable(
+                            role = Role.Tab,
+                            onClick = {
+                                view.haptic(HapticType.TICK)
+                                onTabClick(item, selected)
+                            },
+                            onLongClick = {
+                                view.haptic(HapticType.HEAVY_CLICK)
+                                onTabLongClick(item)
+                            }
+                        )
+                        .semantics {
+                            this.role = Role.Tab
+                            this.selected = selected
+                            this.contentDescription = label
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (item.iconRes != null) {
+                        Icon(
+                            painter = painterResource(id = item.iconRes),
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = if (selected) item.selectedIcon else item.icon,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showDownloadsAction,
+            enter = scaleIn() + fadeIn(),
+            exit = scaleOut() + fadeOut()
+        ) {
+            DockedDownloadsButton(
+                isHolographic = isHolographic,
+                isDownloading = isDownloading,
+                progress = downloadProgress,
+                onClick = onDownloadsClick
+            )
         }
     }
 }

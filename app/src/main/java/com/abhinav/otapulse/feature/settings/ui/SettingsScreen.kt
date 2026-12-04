@@ -97,7 +97,11 @@ import com.abhinav.otapulse.core.common.LocaleHelper
 import com.abhinav.otapulse.core.common.HapticType
 import com.abhinav.otapulse.core.common.haptic
 import com.abhinav.otapulse.core.ui.components.StaggeredItem
+import com.abhinav.otapulse.core.ui.components.scrollToRespectingMotion
+import com.abhinav.otapulse.core.ui.theme.LocalReduceMotion
+import com.abhinav.otapulse.navigation.LocalBottomBarController
 import com.abhinav.otapulse.navigation.LocalNavBarHeight
+import com.abhinav.otapulse.navigation.Screen
 import androidx.compose.runtime.LaunchedEffect
 import com.abhinav.otapulse.core.preferences.AppSettings
 import com.abhinav.otapulse.core.preferences.ThemeSettings
@@ -230,8 +234,21 @@ fun SettingsContent(
     }
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scrollState = rememberScrollState()
+    val reduceMotion = LocalReduceMotion.current
+    val bottomBarController = LocalBottomBarController.current
     var showSections by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { showSections = true }
+
+    LaunchedEffect(bottomBarController) {
+        bottomBarController?.scrollToTopEvents?.collect { route ->
+            if (route == Screen.Settings.route) {
+                scrollBehavior.state.heightOffset = 0f
+                scrollBehavior.state.contentOffset = 0f
+                scrollState.scrollToRespectingMotion(0, reduceMotion)
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -244,13 +261,14 @@ fun SettingsContent(
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         modifier = modifier
             .fillMaxSize()
+            .then(bottomBarController?.let { Modifier.nestedScroll(it.nestedScrollConnection) } ?: Modifier)
             .nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
