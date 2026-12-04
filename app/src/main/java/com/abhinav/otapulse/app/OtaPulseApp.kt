@@ -20,6 +20,7 @@ package com.abhinav.otapulse.app
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Context
 import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -63,6 +64,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -84,6 +87,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -147,6 +152,7 @@ import com.abhinav.otapulse.navigation.Screen
 import com.abhinav.otapulse.navigation.otaPulseBottomNavItems
 import com.abhinav.otapulse.navigation.rememberBottomBarState
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
 private const val TAG = "OtaPulseApp"
 
@@ -186,10 +192,7 @@ fun OtaPulseApp(
     val context = LocalContext.current
     val bottomBarState = rememberBottomBarState()
     val isWideScreen = LocalConfiguration.current.screenWidthDp >= 600
-
-    LaunchedEffect(currentRoute) {
-        bottomBarState.show()
-    }
+    val coroutineScope = rememberCoroutineScope()
 
     var whatsNewData by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showSupportDeveloperDialog by remember { mutableStateOf(false) }
@@ -202,17 +205,55 @@ fun OtaPulseApp(
         visibleBottomNavItems.map { it.screen.route }.toSet()
     }
 
+    val pagerState = rememberPagerState(pageCount = { visibleBottomNavItems.size })
+    val activeTabRoute = visibleBottomNavItems.getOrNull(pagerState.currentPage)?.screen?.route
+        ?: Screen.HomeUpdate.route
+    var lastSettledRoute by rememberSaveable { mutableStateOf(Screen.HomeUpdate.route) }
+
+    LaunchedEffect(pagerState.isScrollInProgress, activeTabRoute) {
+        if (!pagerState.isScrollInProgress) {
+            lastSettledRoute = activeTabRoute
+        }
+    }
+
+    // Preserve active tab (e.g. Settings) when Advanced Mode adds/removes OtaTools
+    LaunchedEffect(visibleBottomNavItems) {
+        val targetIndex = visibleBottomNavItems.indexOfFirst { it.screen.route == lastSettledRoute }
+        if (targetIndex >= 0 && targetIndex != pagerState.currentPage) {
+            pagerState.scrollToPage(targetIndex)
+        }
+    }
+
+    LaunchedEffect(currentRoute, activeTabRoute) {
+        bottomBarState.show()
+    }
+
+    val isOnTopLevelHost = currentRoute == Screen.HomeUpdate.route || currentRoute == null
+
+    val selectTopLevelTab: (String, Boolean) -> Unit = { route, shouldSnap ->
+        val targetIndex = visibleBottomNavItems.indexOfFirst { it.screen.route == route }
+        if (targetIndex >= 0) {
+            if (!isOnTopLevelHost) {
+                navController.popBackStack(Screen.HomeUpdate.route, inclusive = false)
+            }
+            coroutineScope.launch {
+                if (shouldSnap) {
+                    pagerState.scrollToPage(targetIndex)
+                } else {
+                    pagerState.animateScrollToPage(targetIndex)
+                }
+            }
+        }
+    }
+
     LaunchedEffect(navigationEvent) {
         navigationEvent.collect { route ->
-            val isTopLevel = topLevelRoutes.contains(route)
-            navController.navigate(route) {
-                if (isTopLevel) {
-                    popUpTo(navController.graph.findStartDestination().id) {
-                        saveState = true
-                    }
-                    restoreState = true
+            if (topLevelRoutes.contains(route)) {
+                selectTopLevelTab(route, false)
+            } else {
+                navController.navigate(route) {
+                    launchSingleTop = true
                 }
-                launchSingleTop = true
             }
         }
     }
@@ -246,14 +287,14 @@ fun OtaPulseApp(
             showSupportDeveloperDialog = true
         }
     }
-    val showBottomBar = currentRoute in topLevelRoutes || currentRoute == null
+    val showBottomBar = isOnTopLevelHost
 
     // The global downloads action is shown on Home and OtaTools destinations only.
     // About, Settings, and DeviceCatalog each have their own controls or no action.
     val showDownloadsAction = showBottomBar &&
-        currentDestination?.route != Screen.About.route &&
-        currentDestination?.route != Screen.Settings.route &&
-        currentDestination?.route != Screen.DeviceCatalog.route
+        activeTabRoute != Screen.About.route &&
+        activeTabRoute != Screen.Settings.route &&
+        activeTabRoute != Screen.DeviceCatalog.route
 
     // Measure the actual rendered height of the bottom bar (pill + system nav inset)
     // so every screen can reference a single, accurate value.
@@ -265,15 +306,6 @@ fun OtaPulseApp(
     // FABs that need to clear the bar get a bit of extra breathing room
     val fabOffset: Dp = remember(navBarHeight) { navBarHeight + 8.dp }
     val isHolographic = themeSettings.themeMode == ThemeMode.HOLOGRAPHIC
-    val navigateToTab: (String) -> Unit = { route ->
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
-            }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
     val onQuickAction: (Screen) -> Unit = { screen ->
         when (screen) {
             Screen.DeviceCatalog -> navController.navigate(Screen.Watchlist.route)
@@ -296,6 +328,15 @@ fun OtaPulseApp(
         paletteStyle = themeSettings.paletteStyle
     ) {
       com.abhinav.otapulse.core.ui.theme.MotionProvider {
+        val reduceMotion = LocalReduceMotion.current
+        val navigateToTab: (String) -> Unit = { route -> selectTopLevelTab(route, reduceMotion) }
+
+        BackHandler(enabled = isOnTopLevelHost && pagerState.currentPage != 0) {
+            coroutineScope.launch {
+                if (reduceMotion) pagerState.scrollToPage(0) else pagerState.animateScrollToPage(0)
+            }
+        }
+
         CompositionLocalProvider(
             LocalNavBarHeight provides navBarHeight,
             LocalNavBarFabOffset provides fabOffset,
@@ -352,7 +393,7 @@ fun OtaPulseApp(
                             exit = shrinkHorizontally() + fadeOut()
                         ) {
                             OtaPulseNavigationRail(
-                                currentDestination = currentDestination,
+                                activeRoute = activeTabRoute,
                                 isHolographic = isHolographic,
                                 items = visibleBottomNavItems,
                                 showDownloadsAction = showDownloadsAction,
@@ -371,6 +412,9 @@ fun OtaPulseApp(
                         }
                         OtaPulseNavGraph(
                             navController = navController,
+                            pagerState = pagerState,
+                            visibleBottomNavItems = visibleBottomNavItems,
+                            onSelectTab = navigateToTab,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxSize()
@@ -379,6 +423,9 @@ fun OtaPulseApp(
                 } else {
                     OtaPulseNavGraph(
                         navController = navController,
+                        pagerState = pagerState,
+                        visibleBottomNavItems = visibleBottomNavItems,
+                        onSelectTab = navigateToTab,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
@@ -414,7 +461,8 @@ fun OtaPulseApp(
                         contentAlignment = Alignment.Center
                     ) {
                         OtaPulseBottomBar(
-                            currentDestination = currentDestination,
+                            activeRoute = activeTabRoute,
+                            pagerState = pagerState,
                             isHolographic = isHolographic,
                             items = visibleBottomNavItems,
                             onTabClick = { item, selected ->
@@ -456,7 +504,8 @@ fun OtaPulseApp(
 
 @Composable
 private fun OtaPulseBottomBar(
-    currentDestination: NavDestination?,
+    activeRoute: String,
+    pagerState: PagerState,
     isHolographic: Boolean,
     items: List<BottomNavItem>,
     onTabClick: (BottomNavItem, Boolean) -> Unit,
@@ -470,26 +519,39 @@ private fun OtaPulseBottomBar(
 
     // Track (leftPx, widthPx, heightPx) of each tab inside the Row for the sliding pill indicator
     val itemBounds = remember { mutableStateMapOf<String, Triple<Float, Float, Int>>() }
-    val selectedRoute = remember(currentDestination, items) {
-        items.firstOrNull { item ->
-            currentDestination?.hierarchy?.any { it.route == item.screen.route } == true
-        }?.screen?.route
-    }
     var isDragging by remember { mutableStateOf(false) }
     var dragHoveredRoute by remember { mutableStateOf<String?>(null) }
-    val activeRoute = dragHoveredRoute ?: selectedRoute
-    val activeBounds = activeRoute?.let { itemBounds[it] }
+    val displayRoute = dragHoveredRoute ?: activeRoute
+    val activeBounds = itemBounds[displayRoute]
 
-    val indicatorOffsetX by animateDpAsState(
+    // Continuous 1:1 pill scrubbing when swiping the HorizontalPager
+    val pagerInterpolatedBounds: Pair<Float, Float>? = if (!isDragging && !reduceMotion && pagerState.isScrollInProgress && items.isNotEmpty()) {
+        val fromIdx = pagerState.currentPage.coerceIn(0, items.lastIndex)
+        val offsetFraction = pagerState.currentPageOffsetFraction
+        val toIdx = (if (offsetFraction >= 0f) fromIdx + 1 else fromIdx - 1).coerceIn(0, items.lastIndex)
+        val fraction = kotlin.math.abs(offsetFraction).coerceIn(0f, 1f)
+        val fromBounds = itemBounds[items[fromIdx].screen.route]
+        val toBounds = itemBounds[items[toIdx].screen.route]
+        if (fromBounds != null && toBounds != null) {
+            val x = fromBounds.first + (toBounds.first - fromBounds.first) * fraction
+            val w = fromBounds.second + (toBounds.second - fromBounds.second) * fraction
+            x to w
+        } else null
+    } else null
+
+    val animatedIndicatorOffsetX by animateDpAsState(
         targetValue = with(density) { (activeBounds?.first ?: 0f).toDp() },
         animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else OtaPulseMotion.NavTabSpringDp,
         label = "nav_indicator_offset_x"
     )
-    val indicatorWidth by animateDpAsState(
+    val animatedIndicatorWidth by animateDpAsState(
         targetValue = with(density) { (activeBounds?.second ?: 0f).toDp() },
         animationSpec = if (reduceMotion) androidx.compose.animation.core.snap() else OtaPulseMotion.NavTabSpringDp,
         label = "nav_indicator_width"
     )
+    val indicatorOffsetX = pagerInterpolatedBounds?.let { with(density) { it.first.toDp() } } ?: animatedIndicatorOffsetX
+    val indicatorWidth = pagerInterpolatedBounds?.let { with(density) { it.second.toDp() } } ?: animatedIndicatorWidth
+
     val indicatorStretchX by animateFloatAsState(
         targetValue = if (!reduceMotion && isDragging) 1.05f else 1f,
         animationSpec = OtaPulseMotion.StackPressSpring,
@@ -555,7 +617,7 @@ private fun OtaPulseBottomBar(
         Box(
             modifier = Modifier
                 .padding(horizontal = 6.dp, vertical = 6.dp)
-                .pointerInput(items, selectedRoute) {
+                .pointerInput(items, activeRoute) {
                     var dragX = 0f
                     detectHorizontalDragGestures(
                         onDragStart = { offset ->
@@ -564,7 +626,7 @@ private fun OtaPulseBottomBar(
                             val hit = findRouteAtX(dragX)
                             if (hit != null && hit != dragHoveredRoute) {
                                 dragHoveredRoute = hit
-                                if (hit != selectedRoute) {
+                                if (hit != activeRoute) {
                                     view.haptic(HapticType.TICK)
                                 }
                             }
@@ -582,7 +644,7 @@ private fun OtaPulseBottomBar(
                             val targetRoute = dragHoveredRoute
                             isDragging = false
                             dragHoveredRoute = null
-                            if (targetRoute != null && targetRoute != selectedRoute) {
+                            if (targetRoute != null && targetRoute != activeRoute) {
                                 items.firstOrNull { it.screen.route == targetRoute }?.let { targetItem ->
                                     onTabClick(targetItem, false)
                                 }
@@ -622,8 +684,8 @@ private fun OtaPulseBottomBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items.forEach { item ->
-                    val selected = item.screen.route == activeRoute
-                    val isActualSelected = item.screen.route == selectedRoute
+                    val selected = item.screen.route == displayRoute
+                    val isActualSelected = item.screen.route == activeRoute
                     OtaPulseBottomBarItem(
                         item = item,
                         selected = selected,
@@ -904,7 +966,7 @@ private fun DockedDownloadsButton(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun OtaPulseNavigationRail(
-    currentDestination: NavDestination?,
+    activeRoute: String,
     isHolographic: Boolean,
     items: List<BottomNavItem>,
     showDownloadsAction: Boolean,
@@ -945,7 +1007,7 @@ private fun OtaPulseNavigationRail(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             items.forEach { item ->
-                val selected = currentDestination?.hierarchy?.any { it.route == item.screen.route } == true
+                val selected = item.screen.route == activeRoute
                 val label = stringResource(id = item.labelRes)
                 val bgColor = when {
                     selected && isHolographic -> HoloPrimary.copy(alpha = 0.28f)

@@ -18,6 +18,8 @@ package com.abhinav.otapulse.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +39,9 @@ import com.abhinav.otapulse.core.common.toPredefined
 @Composable
 fun OtaPulseNavGraph(
     navController: NavHostController,
+    pagerState: PagerState,
+    visibleBottomNavItems: List<BottomNavItem>,
+    onSelectTab: (String) -> Unit,
     modifier: Modifier = Modifier,
     startDestination: String = Screen.HomeUpdate.route
 ) {
@@ -63,7 +68,7 @@ fun OtaPulseNavGraph(
             )
         }
     ) {
-        // ── Top Level Bottom Nav Destinations ──────────────────────────────
+        // ── Top Level Bottom Nav Destinations (HorizontalPager) ──────────
         composable(
             route = Screen.HomeUpdate.route,
             enterTransition = { NavigationAnimations.topLevelEnterTransition(initialState.destination.route, targetState.destination.route) },
@@ -71,87 +76,71 @@ fun OtaPulseNavGraph(
             popEnterTransition = { NavigationAnimations.topLevelPopEnterTransition(initialState.destination.route, targetState.destination.route) },
             popExitTransition = { NavigationAnimations.topLevelPopExitTransition(targetState.destination.route, initialState.destination.route) }
         ) {
-            com.abhinav.otapulse.feature.updates.ui.HomeUpdateScreen(
-                onNavigateToHistory = { navController.navigate(Screen.History.route) },
-                onNavigateToDownloads = { navController.navigate(Screen.Downloads.route) },
-                onNavigateToDeviceCatalog = { navController.navigate(Screen.DeviceCatalog.route) },
-                onNavigateToAbout = { navController.navigate(Screen.About.route) },
-                onNavigateToSettings = { navController.navigate(Screen.Settings.route) }
-            )
-        }
-
-        composable(
-            route = Screen.DeviceCatalog.route,
-            enterTransition = { NavigationAnimations.topLevelEnterTransition(initialState.destination.route, targetState.destination.route) },
-            exitTransition = { NavigationAnimations.topLevelExitTransition(targetState.destination.route, initialState.destination.route) },
-            popEnterTransition = { NavigationAnimations.topLevelPopEnterTransition(initialState.destination.route, targetState.destination.route) },
-            popExitTransition = { NavigationAnimations.topLevelPopExitTransition(targetState.destination.route, initialState.destination.route) }
-        ) {
-            com.abhinav.otapulse.feature.devicecatalog.ui.DeviceCatalogScreen(
-                onNavigateToAddDevice = { device ->
-                    if (device != null) {
-                        navController.currentBackStackEntry?.savedStateHandle?.set("edit_device", device.toPredefined())
-                    } else {
-                        navController.currentBackStackEntry?.savedStateHandle?.remove<Any>("edit_device")
-                    }
-                    navController.navigate(Screen.AddDevice.route)
-                },
-                onNavigateToHistory = { navController.navigate(Screen.History.route) }
-            )
-        }
-
-        composable(
-            route = Screen.OtaTools.route,
-            enterTransition = { NavigationAnimations.topLevelEnterTransition(initialState.destination.route, targetState.destination.route) },
-            exitTransition = { NavigationAnimations.topLevelExitTransition(targetState.destination.route, initialState.destination.route) },
-            popEnterTransition = { NavigationAnimations.topLevelPopEnterTransition(initialState.destination.route, targetState.destination.route) },
-            popExitTransition = { NavigationAnimations.topLevelPopExitTransition(targetState.destination.route, initialState.destination.route) }
-        ) {
-            com.abhinav.otapulse.feature.otatools.ui.OtaToolsScreen(
-                onNavigateToManualQuery = { navController.navigate(Screen.ManualQuery.route) },
-                onNavigateToExtraction = { navController.navigate(Screen.Extraction.route) },
-                onNavigateToLinkResolver = { navController.navigate(Screen.LinkResolver.route) },
-                onNavigateToArbChecker = { navController.navigate(Screen.ArbChecker.route) },
-                onNavigateToDownloads = { navController.navigate(Screen.Downloads.route) },
-                onNavigateToHistory = { navController.navigate(Screen.History.route) },
-                onNavigateToWatchlist = { navController.navigate(Screen.Watchlist.route) }
-            )
-        }
-
-        composable(
-            route = Screen.About.route,
-            enterTransition = { NavigationAnimations.topLevelEnterTransition(initialState.destination.route, targetState.destination.route) },
-            exitTransition = { NavigationAnimations.topLevelExitTransition(targetState.destination.route, initialState.destination.route) },
-            popEnterTransition = { NavigationAnimations.topLevelPopEnterTransition(initialState.destination.route, targetState.destination.route) },
-            popExitTransition = { NavigationAnimations.topLevelPopExitTransition(targetState.destination.route, initialState.destination.route) }
-        ) {
-            com.abhinav.otapulse.feature.about.ui.AboutScreen(
-                onNavigateToAppUpdate = { info ->
-                    if (info != null) {
-                        navController.navigate(
-                            Screen.AppUpdate.createRoute(
-                                version = info.version,
-                                url = info.downloadUrl,
-                                changelog = info.changelog
-                            )
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                key = { page -> visibleBottomNavItems.getOrNull(page)?.screen?.route ?: page },
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                when (visibleBottomNavItems.getOrNull(page)?.screen) {
+                    Screen.HomeUpdate -> {
+                        com.abhinav.otapulse.feature.updates.ui.HomeUpdateScreen(
+                            onNavigateToHistory = { navController.navigate(Screen.History.route) },
+                            onNavigateToDownloads = { navController.navigate(Screen.Downloads.route) },
+                            onNavigateToDeviceCatalog = { onSelectTab(Screen.DeviceCatalog.route) },
+                            onNavigateToAbout = { onSelectTab(Screen.About.route) },
+                            onNavigateToSettings = { onSelectTab(Screen.Settings.route) }
                         )
-                    } else {
-                        navController.navigate(Screen.AppUpdate.createRoute())
                     }
+                    Screen.DeviceCatalog -> {
+                        com.abhinav.otapulse.feature.devicecatalog.ui.DeviceCatalogScreen(
+                            onNavigateToAddDevice = { device ->
+                                if (device != null) {
+                                    navController.currentBackStackEntry?.savedStateHandle?.set("edit_device", device.toPredefined())
+                                } else {
+                                    navController.currentBackStackEntry?.savedStateHandle?.remove<Any>("edit_device")
+                                }
+                                navController.navigate(Screen.AddDevice.route)
+                            },
+                            onNavigateToHistory = { navController.navigate(Screen.History.route) }
+                        )
+                    }
+                    Screen.OtaTools -> {
+                        com.abhinav.otapulse.feature.otatools.ui.OtaToolsScreen(
+                            onNavigateToManualQuery = { navController.navigate(Screen.ManualQuery.route) },
+                            onNavigateToExtraction = { navController.navigate(Screen.Extraction.route) },
+                            onNavigateToLinkResolver = { navController.navigate(Screen.LinkResolver.route) },
+                            onNavigateToArbChecker = { navController.navigate(Screen.ArbChecker.route) },
+                            onNavigateToDownloads = { navController.navigate(Screen.Downloads.route) },
+                            onNavigateToHistory = { navController.navigate(Screen.History.route) },
+                            onNavigateToWatchlist = { navController.navigate(Screen.Watchlist.route) }
+                        )
+                    }
+                    Screen.About -> {
+                        com.abhinav.otapulse.feature.about.ui.AboutScreen(
+                            onNavigateToAppUpdate = { info ->
+                                if (info != null) {
+                                    navController.navigate(
+                                        Screen.AppUpdate.createRoute(
+                                            version = info.version,
+                                            url = info.downloadUrl,
+                                            changelog = info.changelog
+                                        )
+                                    )
+                                } else {
+                                    navController.navigate(Screen.AppUpdate.createRoute())
+                                }
+                            }
+                        )
+                    }
+                    Screen.Settings -> {
+                        com.abhinav.otapulse.feature.settings.ui.SettingsScreen(
+                            onNavigateToLibraries = { navController.navigate(Screen.Libraries.route) }
+                        )
+                    }
+                    else -> Unit
                 }
-            )
-        }
-
-        composable(
-            route = Screen.Settings.route,
-            enterTransition = { NavigationAnimations.topLevelEnterTransition(initialState.destination.route, targetState.destination.route) },
-            exitTransition = { NavigationAnimations.topLevelExitTransition(targetState.destination.route, initialState.destination.route) },
-            popEnterTransition = { NavigationAnimations.topLevelPopEnterTransition(initialState.destination.route, targetState.destination.route) },
-            popExitTransition = { NavigationAnimations.topLevelPopExitTransition(targetState.destination.route, initialState.destination.route) }
-        ) {
-            com.abhinav.otapulse.feature.settings.ui.SettingsScreen(
-                onNavigateToLibraries = { navController.navigate(Screen.Libraries.route) }
-            )
+            }
         }
 
         // ── Secondary / Tool Destinations ──────────────────────────────────
