@@ -158,7 +158,7 @@ fun ManualQueryScreen(
         previousResult = uiState.result
 
         if (startedLoading || multiUpdated || singleUpdated) {
-            listState.scrollToItemRespectingMotion(5, reduceMotion)
+            listState.scrollToItemRespectingMotion(index = 5, reduceMotion = reduceMotion)
         }
     }
 
