@@ -174,11 +174,12 @@ fun ManualQueryScreen(
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
     var showInfoDialog by rememberSaveable { mutableStateOf(false) }
     var imei by rememberSaveable { mutableStateOf("0") }
-    var beta by rememberSaveable { mutableStateOf(false) }
+    var beta by rememberSaveable { mutableStateOf(true) }
     var nvId by rememberSaveable { mutableStateOf("") }
     var language by rememberSaveable { mutableStateOf("en-EN") }
-    var reqMode by rememberSaveable { mutableStateOf("manual") }
+    var reqMode by rememberSaveable { mutableStateOf("taste") }
     var gray by rememberSaveable { mutableStateOf("0") }
+    var recruitId by rememberSaveable { mutableStateOf("") }
 
     val regionOptions = remember { RegionData.regions.map { it.displayName } }
     val letterOptions = listOf("A", "C", "F", "H", "J")
@@ -716,6 +717,13 @@ fun ManualQueryScreen(
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                                     )
 
+                                    OtaTextField(
+                                        value = recruitId,
+                                        onValueChange = { recruitId = it },
+                                        label = { Text("Recruit ID (Early Access / RC, optional)") },
+                                        singleLine = true
+                                    )
+
                                     // Beta Switch
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
@@ -746,6 +754,9 @@ fun ManualQueryScreen(
                                                 onCheckedChange = {
                                                     view.haptic(HapticType.CLICK)
                                                     beta = it
+                                                    if (it && reqMode == "manual") {
+                                                        reqMode = "taste"
+                                                    }
                                                 }
                                             )
                                         }
@@ -847,6 +858,7 @@ fun ManualQueryScreen(
                                         language = language,
                                         reqMode = reqMode,
                                         gray = gray.toIntOrNull() ?: 0,
+                                        recruitId = recruitId.ifBlank { null },
                                         autoShowDialog = true
                                     )
                                 },
@@ -878,6 +890,7 @@ fun ManualQueryScreen(
                                         language = language,
                                         reqMode = reqMode,
                                         gray = gray.toIntOrNull() ?: 0,
+                                        recruitId = recruitId.ifBlank { null },
                                         displayDeviceName = productName.ifBlank { productModel }
                                     )
                                 },
@@ -905,7 +918,8 @@ fun ManualQueryScreen(
                                         nvId = nvId.ifBlank { null },
                                         language = language,
                                         reqMode = reqMode,
-                                        gray = gray.toIntOrNull() ?: 0
+                                        gray = gray.toIntOrNull() ?: 0,
+                                        recruitId = recruitId.ifBlank { null }
                                     )
                                 },
                                 modifier = Modifier

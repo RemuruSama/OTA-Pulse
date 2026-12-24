@@ -12,6 +12,7 @@ data class CustomOtaRequest(
     var imei: String = "",
     var proxy: String = "",
     var reqMode: String = "manual",
-    var gray: Int = 0
+    var gray: Int = 0,
+    var recruitId: String = ""
 ) : Serializable
 

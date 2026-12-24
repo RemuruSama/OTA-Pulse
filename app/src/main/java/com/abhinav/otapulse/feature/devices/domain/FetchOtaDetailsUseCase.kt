@@ -21,6 +21,8 @@ class FetchOtaDetailsUseCase @Inject constructor(
         variant: RegionVariant,
         reqMode: String? = variant.reqMode,
         gray: Int = variant.gray,
+        recruitId: String? = variant.recruitId,
+        supportTaste: Boolean = false,
         shouldLogHistory: Boolean = true
     ): Result<OtaUpdate> {
         // 1. Resolve Region Info / Server ID
@@ -61,7 +63,9 @@ class FetchOtaDetailsUseCase @Inject constructor(
             nvIdentifier = nvIdentifier,
             language = variant.language,
             reqMode = resolvedReqMode,
-            gray = gray
+            gray = gray,
+            recruitId = recruitId,
+            supportTaste = supportTaste || device.beta || resolvedReqMode.equals("taste", ignoreCase = true)
         )
 
         // 4. Fetch and Map — repository now returns List<OtaUpdate> directly

@@ -160,6 +160,7 @@ class AddDeviceViewModel @Inject constructor(
                 val newDevice = PredefinedDevice(
                     name = name,
                     ruiVersion = _uiState.value.ruiVersion,
+                    beta = true,
                     firmwareGroups = _uiState.value.firmwareGroups
                 )
                 

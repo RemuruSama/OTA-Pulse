@@ -234,7 +234,7 @@ class HomeUpdateViewModel @Inject constructor(
                 name = "Custom|$apiModelParam",
                 ruiVersion = detectedRui,
                 imei = "0",
-                beta = false,
+                beta = true,
                 imageResId = null,
                 firmwareGroups = emptyMap(),
                 isFavorite = false,
@@ -260,7 +260,14 @@ class HomeUpdateViewModel @Inject constructor(
                                 language = "en-EN"
                             )
                             runCatching {
-                                fetchOtaDetailsUseCase(dummyDevice, regionVariant, reqMode, 0, shouldLogHistory = false)
+                                fetchOtaDetailsUseCase(
+                                    device = dummyDevice,
+                                    variant = regionVariant,
+                                    reqMode = "taste",
+                                    gray = 0,
+                                    supportTaste = true,
+                                    shouldLogHistory = false
+                                )
                                     .getOrThrow()
                                     .let { ota ->
                                         val enriched = if (isArbDetectionEnabled) {

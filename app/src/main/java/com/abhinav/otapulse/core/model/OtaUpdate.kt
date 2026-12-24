@@ -61,6 +61,16 @@ data class OtaUpdate(
     val oplusUpdateEngineVerifyDisable: String? = null,
     val changelogText: String? = null
 ) : Parcelable {
+    val isHiddenBuild: Boolean
+        get() = versionTypeId.equals("non_display", ignoreCase = true)
+
+    val isEarlyAccessOrRc: Boolean
+        get() = versionTypeId?.let {
+            it.contains("taste", ignoreCase = true) ||
+                it.contains("beta", ignoreCase = true) ||
+                it.contains("rc", ignoreCase = true)
+        } == true || versionName?.contains("TASTE", ignoreCase = true) == true
+
     companion object {
         fun fromString(otaUpdateString: String): OtaUpdate? {
             return try {

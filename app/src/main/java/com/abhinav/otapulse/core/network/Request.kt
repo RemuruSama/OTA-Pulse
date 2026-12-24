@@ -24,7 +24,9 @@ class Request(
     private val imei1: String? = null,
     private val language: String? = "en-EN",
     private val reqMode: String? = "manual",
-    private val gray: Int = 0
+    private val gray: Int = 0,
+    private val recruitId: String? = null,
+    private val supportTaste: Boolean = false
 ) {
     private val properties: MutableMap<String, Any> = mutableMapOf()
     private var v2SymmetricKey: String? = null
@@ -92,8 +94,9 @@ class Request(
 
         url = resolveUrl(ruiVersion, region)
         responseContentKey = if (reqVersion == 2 && ruiVersion >= 2) "body" else "params"
+        val isTasteQuery = supportTaste || beta || (reqMode?.equals("taste", ignoreCase = true) == true)
         try {
-            android.util.Log.d("RequestDebug", "Prepared Request -> url: $url, model: $model, firmwareVersion: $firmwareVersion, region: $region, ruiVersion: $ruiVersion, nvId: $nvId, nvCarrier: ${properties["nvCarrier"]}, reqMode: ${properties["reqMode"]}, otaPrefix: ${properties["otaPrefix"]}")
+            android.util.Log.d("RequestDebug", "Prepared Request -> url: $url, model: $model, firmwareVersion: $firmwareVersion, region: $region, ruiVersion: $ruiVersion, nvId: $nvId, nvCarrier: ${properties["nvCarrier"]}, reqMode: ${properties["reqMode"]}, otaPrefix: ${properties["otaPrefix"]}, supportDLTaste: ${if (isTasteQuery) "1" else "0"}, recruitId: ${recruitId?.trim().orEmpty()}")
         } catch (e: Exception) {
             try {
                 android.util.Log.w("Request", "Failed to output request debug log", e)
@@ -102,15 +105,24 @@ class Request(
     }
 
     private fun resolveNvCarrier(nvId: String, region: Int): String {
-        return if (nvId == "0" || nvId.isBlank()) {
-            when (region) {
+        val trimmed = nvId.trim()
+        if (trimmed.isBlank() || trimmed == "0") {
+            return when (region) {
                 1 -> "10010111"
                 3 -> "01000100"
                 else -> "00011011"
             }
-        } else {
-            nvId
         }
+        // Convert hex NV identifier format (e.g. "NV1B", "NV44") to 8-bit binary carrier string
+        // (e.g. "00011011", "01000100"). Sending literal "NV1B" causes server HTTP 200 / responseCode 500.
+        if (trimmed.startsWith("NV", ignoreCase = true) && trimmed.length >= 3) {
+            val hexPart = trimmed.substring(2)
+            val decimal = hexPart.toIntOrNull(16)
+            if (decimal != null) {
+                return decimal.toString(2).padStart(8, '0')
+            }
+        }
+        return trimmed
     }
 
     private fun resolveUrl(ruiVersion: Int, region: Int): String {
@@ -120,12 +132,30 @@ class Request(
         }
     }
 
-    fun getPayload(): RequestPayload {
-        val rawBody = Data.defaultBody.toMutableMap()
+    fun buildRequestBodyMap(): MutableMap<String, Any> {
+        val rawBody: MutableMap<String, Any> = Data.defaultBody.toMutableMap()
         properties.forEach { (key, value) ->
             if (rawBody.containsKey(key)) rawBody[key] = value.toString()
         }
-        if (beta) rawBody["mode"] = "1"
+        val isTasteQuery = supportTaste || beta || (reqMode?.equals("taste", ignoreCase = true) == true)
+        // On ColorOS 17 / PC /update/v3, body "mode"="1" corresponds to internal QA mode (sys.ota.checkmode=1)
+        // and returns responseCode 2426 on public Early Access / RC builds. Early Access / RC uses
+        // header mode="taste" + supportDLTaste="1" with body mode="0".
+        if (beta && !isTasteQuery) rawBody["mode"] = "1"
+        if (isTasteQuery) {
+            rawBody["supportDLTaste"] = "1"
+            rawBody["canUpgVer"] = Data.DEFAULT_CAN_UPG_VER
+            rawBody["h5LinkVersion"] = Data.DEFAULT_H5_LINK_VERSION
+        }
+        val trimmedRecruitId = recruitId?.trim()
+        if (!trimmedRecruitId.isNullOrEmpty()) {
+            rawBody["recruitId"] = trimmedRecruitId
+        }
+        return rawBody
+    }
+
+    fun getPayload(): RequestPayload {
+        val rawBody = buildRequestBodyMap()
 
         val bodyJson = JSONObject(rawBody as Map<*, *>)
         val headers = buildHeaders()
@@ -289,6 +319,12 @@ class Request(
                     changelogText = changelogText
                 )
             )
+            if (componentsList.isNotEmpty()) {
+                val first = componentsList.first()
+                try {
+                    android.util.Log.d("RequestDebug", "Parsed OTA -> realOtaVersion: ${first.realOtaVersion}, realVersionName: ${first.realVersionName}, versionTypeId: ${first.versionTypeId}, status: ${first.status}")
+                } catch (_: Throwable) {}
+            }
         }
         return componentsList
     }
@@ -334,8 +370,16 @@ class Request(
                     json
                 }
 
-                if (toCheck.optInt("responseCode", 200) != 200) {
-                    throw OtaError.ServerError(toCheck.getInt("responseCode"), toCheck.optString("errMsg", "Unknown server error"))
+                val serverCode = toCheck.optInt("responseCode", 200)
+                if (serverCode != 200) {
+                    val errMsg = toCheck.optString("errMsg", "Unknown server error")
+                    if (serverCode == Data.RESPONSE_CODE_NO_UPDATE) {
+                        throw OtaError.EmptyResponse("No newer OTA build available (2004).")
+                    }
+                    if (serverCode == Data.RESPONSE_CODE_TASTE_LIMIT) {
+                        throw OtaError.TasteLimitReached(serverCode, errMsg.ifBlank { "Early Access / Release Candidate quota reached." })
+                    }
+                    throw OtaError.ServerError(serverCode, errMsg)
                 }
             } catch (e: OtaError) {
                 throw e

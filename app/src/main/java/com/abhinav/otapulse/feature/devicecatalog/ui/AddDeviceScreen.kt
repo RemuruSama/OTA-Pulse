@@ -487,7 +487,7 @@ private fun AddVariantDialog(
     var selectedLetter by remember { mutableStateOf("A") }
     
     val reqModes = listOf("manual", "server_auto", "client_auto", "taste")
-    var selectedReqMode by remember { mutableStateOf("manual") }
+    var selectedReqMode by remember { mutableStateOf("taste") }
     
     val grayValues = listOf(0, 1)
     var selectedGray by remember { mutableStateOf(0) }

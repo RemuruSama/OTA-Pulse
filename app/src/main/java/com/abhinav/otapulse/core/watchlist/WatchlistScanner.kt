@@ -142,6 +142,8 @@ class WatchlistScanner @Inject constructor(
                                             variant = regionVariant,
                                             reqMode = mode,
                                             gray = watched.gray,
+                                            recruitId = watched.recruitId,
+                                            supportTaste = watched.beta || mode.equals("taste", ignoreCase = true),
                                             shouldLogHistory = false
                                         ).getOrThrow().let { rawOta ->
                                             val enriched = if (appSettings.arbDetection) {
@@ -175,15 +177,84 @@ class WatchlistScanner @Inject constructor(
             return Result.success(null)
         }
 
-        // Group by branch letter and build version/filename (exact Manual Query logic!)
-        val bestResults = candidates
-            .groupBy { "${it.letter}_${it.ota.realVersionName ?: it.ota.versionName?.substringBefore(" [") ?: it.ota.downloadUrl.substringAfterLast("/")}" }
+        // Chained hop discovery (up to 2 extra hops) to uncover hidden / Early Access builds
+        // staged behind an intermediate release (e.g. F.01 -> F.31 -> taste -> Android 17).
+        val allCandidates = candidates.toMutableList()
+        val seenRealOta = allCandidates.mapNotNull { it.ota.realOtaVersion?.takeIf { v -> v.isNotBlank() } }.toMutableSet()
+        var frontier = allCandidates
+            .mapNotNull { c -> c.ota.realOtaVersion?.takeIf { it.isNotBlank() }?.let { Triple(c.letter, c.server, it) } }
+            .distinctBy { "${it.second}_${it.third}" }
+
+        repeat(2) {
+            if (frontier.isEmpty()) return@repeat
+            val hopCandidates = coroutineScope {
+                frontier.flatMap { (letter, server, discoveredVer) ->
+                    FULL_SCAN_MODES.map { mode ->
+                        async {
+                            scanSemaphore.withPermit {
+                                val regionVariant = RegionVariant(
+                                    displayName = region,
+                                    productModel = model,
+                                    productName = effectiveProductName,
+                                    firmwareVersion = discoveredVer,
+                                    region = server,
+                                    nvId = resolvedNvId.ifEmpty { null },
+                                    language = watched.language.ifBlank { "en-EN" }
+                                )
+                                try {
+                                    fetchOtaDetailsUseCase(
+                                        device = dummyDevice,
+                                        variant = regionVariant,
+                                        reqMode = mode,
+                                        gray = watched.gray,
+                                        recruitId = watched.recruitId,
+                                        supportTaste = watched.beta || mode.equals("taste", ignoreCase = true),
+                                        shouldLogHistory = false
+                                    ).getOrThrow().let { rawOta ->
+                                        val enriched = if (appSettings.arbDetection) {
+                                            val arbInfo = arbLookupService.lookupByUrl(rawOta.downloadUrl)
+                                            if (arbInfo != null) rawOta.copy(arbStatus = arbInfo.toDisplayString()) else rawOta
+                                        } else {
+                                            rawOta.copy(arbStatus = "N/A")
+                                        }
+                                        MatrixCandidate(server, letter, mode, enriched)
+                                    }
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    null
+                                }
+                            }
+                        }
+                    }
+                }.mapNotNull { it.await() }
+            }
+            val newlyFound = hopCandidates.filter { c ->
+                val rv = c.ota.realOtaVersion
+                !rv.isNullOrBlank() && seenRealOta.add(rv)
+            }
+            allCandidates.addAll(hopCandidates)
+            frontier = newlyFound
+                .mapNotNull { c -> c.ota.realOtaVersion?.let { Triple(c.letter, c.server, it) } }
+                .distinctBy { it.third }
+        }
+
+        // Group by canonical build identity so identical builds across branches/CDNs aren't duplicated.
+        val bestResults = allCandidates
+            .groupBy { c ->
+                (c.ota.realOtaVersion?.takeIf { it.isNotBlank() }
+                    ?: c.ota.realVersionName?.substringBefore(" [")?.trim()?.takeIf { it.isNotBlank() }
+                    ?: c.ota.versionName?.substringBefore(" [")?.trim()?.takeIf { it.isNotBlank() }
+                    ?: c.ota.downloadUrl.substringAfterLast("/")).uppercase()
+            }
             .map { (_, results) ->
                 val first = results.first()
+                val allBranches = results.map { it.letter.uppercase() }.distinct().sorted().joinToString(", ")
                 val allModes = results.map { it.mode.uppercase() }.distinct().joinToString(", ")
                 val allServers = results.map { it.server.uppercase() }.distinct().joinToString(", ")
-                val baseTitle = (first.ota.versionName ?: first.ota.realVersionName ?: first.ota.realOtaVersion ?: "Branch ${first.letter}").substringBefore(" [").trim()
-                val annotatedTitle = "$baseTitle [Branch ${first.letter} • Mode: $allModes • Server: $allServers]"
+                val baseTitle = (first.ota.versionName ?: first.ota.realVersionName ?: first.ota.realOtaVersion ?: "Branch $allBranches").substringBefore(" [").trim()
+                val hiddenTag = if (first.ota.isHiddenBuild) " • Hidden" else ""
+                val annotatedTitle = "$baseTitle [Branch $allBranches • Mode: $allModes • Server: $allServers$hiddenTag]"
                 first.ota.copy(
                     versionName = annotatedTitle,
                     realVersionName = annotatedTitle

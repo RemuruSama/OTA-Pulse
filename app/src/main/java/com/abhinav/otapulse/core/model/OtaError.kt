@@ -9,6 +9,12 @@ sealed class OtaError : Exception() {
     data class ServerError(val code: Int, val errMsg: String) : OtaError() {
         override val message: String get() = "Server Error $code: $errMsg"
     }
+    data class TasteLimitReached(
+        val code: Int = 2423,
+        val errMsg: String = "Early Access / Release Candidate quota reached."
+    ) : OtaError() {
+        override val message: String get() = "Early Access limit reached ($code): $errMsg"
+    }
     data class DecryptionError(override val message: String) : OtaError()
     data class EmptyResponse(override val message: String = "No update components found.") : OtaError()
     data class UpdateCheckFailed(val reason: String) : OtaError() {

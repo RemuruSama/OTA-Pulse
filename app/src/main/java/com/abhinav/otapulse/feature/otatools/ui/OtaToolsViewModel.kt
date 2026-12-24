@@ -103,6 +103,7 @@ class OtaToolsViewModel @Inject constructor(
         language: String? = "en-EN",
         reqMode: String? = "manual",
         gray: Int = 0,
+        recruitId: String? = null,
         autoShowDialog: Boolean = true
     ) {
         viewModelScope.launch {
@@ -135,10 +136,19 @@ class OtaToolsViewModel @Inject constructor(
                 firmwareVersion = fullFirmwareVersion,
                 region = server, // Use the manually selected server
                 nvId = resolvedNvId.ifEmpty { null },
-                language = language
+                language = language,
+                recruitId = recruitId?.trim()?.ifBlank { null }
             )
 
-            val result = fetchOtaDetailsUseCase(dummyDevice, regionVariant, reqMode, gray, shouldLogHistory = false)
+            val result = fetchOtaDetailsUseCase(
+                device = dummyDevice,
+                variant = regionVariant,
+                reqMode = reqMode,
+                gray = gray,
+                recruitId = recruitId?.trim()?.ifBlank { null },
+                supportTaste = beta || reqMode.equals("taste", ignoreCase = true),
+                shouldLogHistory = false
+            )
 
             // Enrich with verified ARB data from community database
             val isArbDetectionEnabled = appSettingsPreferences.getAppSettings().arbDetection
@@ -190,6 +200,7 @@ class OtaToolsViewModel @Inject constructor(
         language: String? = "en-EN",
         reqMode: String? = "manual",
         gray: Int = 0,
+        recruitId: String? = null,
         autoShowDialog: Boolean = true,
         displayDeviceName: String? = null
     ) {
@@ -231,10 +242,19 @@ class OtaToolsViewModel @Inject constructor(
                             firmwareVersion = fullFirmwareVersion,
                             region = server,
                             nvId = resolvedNvId.ifEmpty { null },
-                            language = language
+                            language = language,
+                            recruitId = recruitId?.trim()?.ifBlank { null }
                         )
                         runCatching {
-                            fetchOtaDetailsUseCase(dummyDevice, regionVariant, reqMode, gray, shouldLogHistory = false)
+                            fetchOtaDetailsUseCase(
+                                device = dummyDevice,
+                                variant = regionVariant,
+                                reqMode = reqMode,
+                                gray = gray,
+                                recruitId = recruitId?.trim()?.ifBlank { null },
+                                supportTaste = beta || reqMode.equals("taste", ignoreCase = true),
+                                shouldLogHistory = false
+                            )
                                 .getOrThrow()
                                 .let { ota ->
                                     val enriched = if (isArbDetectionEnabled) {
@@ -260,9 +280,18 @@ class OtaToolsViewModel @Inject constructor(
                         firmwareVersion = fullFirmwareVersion,
                         region = servers.last(),
                         nvId = resolvedNvId.ifEmpty { null },
-                        language = language
+                        language = language,
+                        recruitId = recruitId?.trim()?.ifBlank { null }
                     )
-                    fetchOtaDetailsUseCase(dummyDevice, regionVariant, reqMode, gray, shouldLogHistory = false)
+                    fetchOtaDetailsUseCase(
+                        device = dummyDevice,
+                        variant = regionVariant,
+                        reqMode = reqMode,
+                        gray = gray,
+                        recruitId = recruitId?.trim()?.ifBlank { null },
+                        supportTaste = beta || reqMode.equals("taste", ignoreCase = true),
+                        shouldLogHistory = false
+                    )
                 }.getOrElse { Result.failure<OtaUpdate>(it) }
 
                 _uiState.update {
@@ -318,6 +347,7 @@ class OtaToolsViewModel @Inject constructor(
         language: String? = "en-EN",
         reqMode: String? = "manual",
         gray: Int = 0,
+        recruitId: String? = null,
         autoShowDialog: Boolean = true
     ) {
         viewModelScope.launch {
@@ -342,7 +372,27 @@ class OtaToolsViewModel @Inject constructor(
                 it.displayName.equals(region, ignoreCase = true)
             }?.nvid ?: ""
 
+            // Ensure regional model suffix is tried when user supplies a bare model (e.g. "RMX5051" + IN/NV1B -> "RMX5051IN").
+            val regionSuffix = when {
+                region.equals("IN", ignoreCase = true) || resolvedNvId.equals("NV1B", ignoreCase = true) || resolvedNvId == "00011011" -> "IN"
+                region.equals("EU", ignoreCase = true) || region.equals("EEA", ignoreCase = true) || resolvedNvId.equals("NV44", ignoreCase = true) || resolvedNvId == "01000100" -> "EEA"
+                region.equals("CN", ignoreCase = true) -> ""
+                else -> ""
+            }
+            val effectiveModel = if (
+                regionSuffix.isNotEmpty() &&
+                !model.endsWith(regionSuffix, ignoreCase = true) &&
+                !model.endsWith("EU", ignoreCase = true) &&
+                !model.endsWith("EEA", ignoreCase = true) &&
+                !model.endsWith("IN", ignoreCase = true)
+            ) {
+                model + regionSuffix
+            } else {
+                model
+            }
+
             data class ServerResult(val server: String, val letter: String, val mode: String, val ota: OtaUpdate)
+            val scanSemaphore = kotlinx.coroutines.sync.Semaphore(4)
 
             val successfulResults: List<ServerResult> = coroutineScope {
                 letters.flatMap { letter ->
@@ -351,28 +401,43 @@ class OtaToolsViewModel @Inject constructor(
                     servers.flatMap { server ->
                         reqModes.map { mode ->
                             async {
-                                val regionVariant = RegionVariant(
-                                    displayName = region,
-                                    productModel = model,
-                                    productName = effectiveProductName,
-                                    firmwareVersion = otaVersion,
-                                    region = server,
-                                    nvId = resolvedNvId.ifEmpty { null },
-                                    language = language
-                                )
-                                runCatching {
-                                    fetchOtaDetailsUseCase(dummyDevice, regionVariant, mode, gray, shouldLogHistory = false)
-                                        .getOrThrow()
-                                        .let { ota ->
-                                            val enriched = if (isArbDetectionEnabled) {
-                                                val arbInfo = arbLookupService.lookupByUrl(ota.downloadUrl)
-                                                if (arbInfo != null) ota.copy(arbStatus = arbInfo.toDisplayString()) else ota
-                                            } else {
-                                                ota.copy(arbStatus = "N/A")
+                                scanSemaphore.acquire()
+                                try {
+                                    kotlinx.coroutines.delay(100L)
+                                    val regionVariant = RegionVariant(
+                                        displayName = region,
+                                        productModel = effectiveModel,
+                                        productName = effectiveModel,
+                                        firmwareVersion = otaVersion,
+                                        region = server,
+                                        nvId = resolvedNvId.ifEmpty { null },
+                                        language = language,
+                                        recruitId = recruitId?.trim()?.ifBlank { null }
+                                    )
+                                    runCatching {
+                                        fetchOtaDetailsUseCase(
+                                            device = dummyDevice,
+                                            variant = regionVariant,
+                                            reqMode = mode,
+                                            gray = gray,
+                                            recruitId = recruitId?.trim()?.ifBlank { null },
+                                            supportTaste = beta || mode.equals("taste", ignoreCase = true),
+                                            shouldLogHistory = false
+                                        )
+                                            .getOrThrow()
+                                            .let { ota ->
+                                                val enriched = if (isArbDetectionEnabled) {
+                                                    val arbInfo = arbLookupService.lookupByUrl(ota.downloadUrl)
+                                                    if (arbInfo != null) ota.copy(arbStatus = arbInfo.toDisplayString()) else ota
+                                                } else {
+                                                    ota.copy(arbStatus = "N/A")
+                                                }
+                                                ServerResult(server, letter, mode, enriched)
                                             }
-                                            ServerResult(server, letter, mode, enriched)
-                                        }
-                                }.getOrNull()
+                                    }.getOrNull()
+                                } finally {
+                                    scanSemaphore.release()
+                                }
                             }
                         }
                     }
@@ -393,26 +458,64 @@ class OtaToolsViewModel @Inject constructor(
                 return@launch
             }
 
-            // Group by branch letter and build version/filename so exact identical updates across different CDNs (otafs vs gauss) aren't duplicated,
-            // while preserving distinct builds across branches.
-            val bestResults = successfulResults
-                .groupBy { "${it.letter}_${it.ota.realVersionName ?: it.ota.versionName?.substringBefore(" [") ?: it.ota.downloadUrl.substringAfterLast("/")}" }
-                .map { (_, results) ->
-                    val first = results.first()
-                    val allModes = results.map { it.mode.uppercase() }.distinct().joinToString(", ")
-                    val allServers = results.map { it.server.uppercase() }.distinct().joinToString(", ")
-                    val baseTitle = (first.ota.versionName ?: first.ota.realVersionName ?: first.ota.realOtaVersion ?: "Branch ${first.letter}").substringBefore(" [").trim()
-                    val annotatedTitle = "$baseTitle [Branch ${first.letter} • Mode: $allModes • Server: $allServers]"
-                    first.ota.copy(
-                        versionName = annotatedTitle,
-                        realVersionName = annotatedTitle
-                    )
+            fun buildBestResults(results: List<ServerResult>): List<OtaUpdate> =
+                results
+                    .groupBy { sr ->
+                        (sr.ota.realOtaVersion?.takeIf { it.isNotBlank() }
+                            ?: sr.ota.realVersionName?.substringBefore(" [")?.trim()?.takeIf { it.isNotBlank() }
+                            ?: sr.ota.versionName?.substringBefore(" [")?.trim()?.takeIf { it.isNotBlank() }
+                            ?: sr.ota.downloadUrl.substringAfterLast("/")).uppercase()
+                    }
+                    .map { (_, grouped) ->
+                        val first = grouped.first()
+                        val allBranches = grouped.map { it.letter.uppercase() }.distinct().sorted().joinToString(", ")
+                        val allModes = grouped.map { it.mode.uppercase() }.distinct().joinToString(", ")
+                        val allServers = grouped.map { it.server.uppercase() }.distinct().joinToString(", ")
+                        val baseTitle = (first.ota.versionName ?: first.ota.realVersionName ?: first.ota.realOtaVersion ?: "Branch $allBranches").substringBefore(" [").trim()
+                        val hiddenTag = if (first.ota.isHiddenBuild) " • Hidden" else ""
+                        val annotatedTitle = "$baseTitle [Branch $allBranches • Mode: $allModes • Server: $allServers$hiddenTag]"
+                        first.ota.copy(
+                            versionName = annotatedTitle,
+                            realVersionName = annotatedTitle
+                        )
+                    }
+                    .sortedByDescending { it.resolvedOtaVersion() }
+
+            // Show Hop 1 results immediately while chained Early Access / Hidden hop checks run
+            val allResults = successfulResults.toMutableList()
+            val hop1Best = buildBestResults(allResults)
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    result = hop1Best.maxWithOrNull(compareBy { ota -> ota.resolvedOtaVersion() })?.let { best -> Result.success(best) },
+                    multiResults = hop1Best,
+                    deviceName = dummyDevice.name,
+                    regionName = "$region (Scanning Early Access / Hidden builds…)",
+                    showOtaDetailsDialog = null
+                )
+            }
+
+            // Streamlined chained hop discovery (up to 2 extra hops):
+            // Only probe the newest discovered build per branch using taste mode across up to 2 servers
+            // (cuts Hop 2 from ~48 requests down to ~4-6 while still catching RMX5051 F.31 -> Android 17).
+            val seenRealOta = allResults.mapNotNull { it.ota.realOtaVersion?.takeIf { v -> v.isNotBlank() } }.toMutableSet()
+            val preferredServerOrder = listOf("IN", "GL", "EU", "CN")
+            var frontier = allResults
+                .filter { !it.ota.realOtaVersion.isNullOrBlank() }
+                .groupBy { it.letter }
+                .mapNotNull { (_, branchResults) ->
+                    val latestVer = branchResults.maxByOrNull { it.ota.resolvedOtaVersion() }?.ota?.realOtaVersion ?: return@mapNotNull null
+                    val targetServers = branchResults.map { it.server }.distinct()
+                        .sortedBy { preferredServerOrder.indexOf(it).let { idx -> if (idx == -1) 99 else idx } }
+                        .take(2)
+                    targetServers.map { srv -> Triple(branchResults.first().letter, srv, latestVer) }
                 }
-                .sortedByDescending { it.resolvedOtaVersion() }
+                .flatten()
+                .distinctBy { "${it.second}_${it.third}" }
 
-            val bestOverall = bestResults.maxWithOrNull(compareBy { it.resolvedOtaVersion() })
-
-            bestResults.forEach { ota ->
+            val loggedKeys = mutableSetOf<String>()
+            hop1Best.forEach { ota ->
+                loggedKeys.add(ota.resolvedOtaVersion())
                 otaHistoryRepository.logOtaUpdate(
                     OtaHistoryEntry(
                         timestamp = System.currentTimeMillis(),
@@ -423,14 +526,93 @@ class OtaToolsViewModel @Inject constructor(
                 )
             }
 
+            repeat(2) { hop ->
+                if (frontier.isEmpty()) return@repeat
+                android.util.Log.d("RequestDebug", "FullScan Hop ${hop + 2} frontier (${frontier.size}): $frontier")
+                val hopResults = coroutineScope {
+                    frontier.map { (letter, server, discoveredVer) ->
+                        async {
+                            scanSemaphore.acquire()
+                            try {
+                                kotlinx.coroutines.delay(100L)
+                                val regionVariant = RegionVariant(
+                                    displayName = region,
+                                    productModel = effectiveModel,
+                                    productName = effectiveModel,
+                                    firmwareVersion = discoveredVer,
+                                    region = server,
+                                    nvId = resolvedNvId.ifEmpty { null },
+                                    language = language,
+                                    recruitId = recruitId?.trim()?.ifBlank { null }
+                                )
+                                runCatching {
+                                    fetchOtaDetailsUseCase(
+                                        device = dummyDevice,
+                                        variant = regionVariant,
+                                        reqMode = "taste",
+                                        gray = gray,
+                                        recruitId = recruitId?.trim()?.ifBlank { null },
+                                        supportTaste = true,
+                                        shouldLogHistory = false
+                                    ).getOrThrow().let { ota ->
+                                        val enriched = if (isArbDetectionEnabled) {
+                                            val arbInfo = arbLookupService.lookupByUrl(ota.downloadUrl)
+                                            if (arbInfo != null) ota.copy(arbStatus = arbInfo.toDisplayString()) else ota
+                                        } else {
+                                            ota.copy(arbStatus = "N/A")
+                                        }
+                                        ServerResult(server, letter, "taste", enriched)
+                                    }
+                                }.getOrNull()
+                            } finally {
+                                scanSemaphore.release()
+                            }
+                        }
+                    }.mapNotNull { it.await() }
+                }
+                val newlyFound = hopResults.filter { sr ->
+                    val rv = sr.ota.realOtaVersion
+                    !rv.isNullOrBlank() && seenRealOta.add(rv)
+                }
+                android.util.Log.d("RequestDebug", "FullScan Hop ${hop + 2} found ${hopResults.size} total, ${newlyFound.size} NEW: ${newlyFound.map { it.ota.realVersionName }}")
+                allResults.addAll(hopResults)
+                if (newlyFound.isNotEmpty()) {
+                    val updatedBest = buildBestResults(allResults)
+                    updatedBest.forEach { ota ->
+                        if (loggedKeys.add(ota.resolvedOtaVersion())) {
+                            otaHistoryRepository.logOtaUpdate(
+                                OtaHistoryEntry(
+                                    timestamp = System.currentTimeMillis(),
+                                    deviceName = effectiveProductName,
+                                    region = region,
+                                    otaUpdate = ota
+                                )
+                            )
+                        }
+                    }
+                    _uiState.update {
+                        it.copy(
+                            result = updatedBest.maxWithOrNull(compareBy { o -> o.resolvedOtaVersion() })?.let { best -> Result.success(best) },
+                            multiResults = updatedBest
+                        )
+                    }
+                }
+                frontier = newlyFound
+                    .mapNotNull { sr -> sr.ota.realOtaVersion?.let { Triple(sr.letter, sr.server, it) } }
+                    .distinctBy { "${it.second}_${it.third}" }
+            }
+
+            val finalBest = buildBestResults(allResults)
+            val bestOverall = finalBest.maxWithOrNull(compareBy { it.resolvedOtaVersion() })
+
             _uiState.update {
                 it.copy(
                     isLoading = false,
                     result = bestOverall?.let { best -> Result.success(best) },
-                    multiResults = bestResults,
+                    multiResults = finalBest,
                     deviceName = dummyDevice.name,
                     regionName = "$region (Full Matrix: ${reqModes.size} modes × ${servers.size} servers × ${letters.size} branches)",
-                    showOtaDetailsDialog = null // Don't auto-show if we have multiple results
+                    showOtaDetailsDialog = null
                 )
             }
         }

@@ -42,6 +42,7 @@ data class WatchlistDevice(
     val language: String = "en-EN",
     val reqMode: String = "manual",
     val gray: Int = 0,
+    val recruitId: String? = null,
     val lastCheckedTime: Long = 0L,
     val lastCheckedVersion: String? = null,
     val lastNotifiedVersion: String? = null,

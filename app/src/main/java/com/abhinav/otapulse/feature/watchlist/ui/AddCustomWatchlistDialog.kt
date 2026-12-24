@@ -133,10 +133,10 @@ fun AddCustomWatchlistDialog(
     // Advanced inputs
     var showAdvanced by remember { mutableStateOf(false) }
     var imei by remember { mutableStateOf("0") }
-    var beta by remember { mutableStateOf(false) }
+    var beta by remember { mutableStateOf(true) }
     var nvId by remember { mutableStateOf("") }
     var language by remember { mutableStateOf("en-EN") }
-    var reqMode by remember { mutableStateOf("manual") }
+    var reqMode by remember { mutableStateOf("taste") }
     var gray by remember { mutableStateOf("0") }
 
     val regionOptions = remember { RegionData.regions.map { it.displayName } }

@@ -4,6 +4,11 @@ package com.abhinav.otapulse.core.network
  * Singleton object holding constant data for making API requests.
  */
 object Data {
+    const val RESPONSE_CODE_NO_UPDATE = 2004
+    const val RESPONSE_CODE_TASTE_LIMIT = 2423
+    const val DEFAULT_CAN_UPG_VER = "svt"
+    const val DEFAULT_H5_LINK_VERSION = 7
+
     val defaultHeaders = mapOf(
         "language" to "en-EN", "romVersion" to "unknown", "otaVersion" to "unknown",
         "androidVersion" to "unknown", "colorOSVersion" to "unknown", "model" to "unknown",
@@ -21,7 +26,7 @@ object Data {
         "trackRegion" to "unknown", "imei" to "000000000000000", "imei1" to "000000000000000",
         "mode" to "0", "registrationId" to "unknown", "deviceId" to "0", "version" to "3",
         "type" to "1", "otaPrefix" to "unknown", "isRealme" to "unknown", "time" to "0",
-        "canCheckSelf" to "0", "gray" to "0", "reqMode" to "manual"
+        "canCheckSelf" to "0", "gray" to "0", "reqMode" to "manual", "supportDLTaste" to "0"
     )
 
     val urls = mapOf(

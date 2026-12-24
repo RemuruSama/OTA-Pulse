@@ -13,6 +13,8 @@ data class OtaRequest(
     val imei1: String? = null,
     val language: String? = "en-EN",
     val reqMode: String? = "manual",
-    val gray: Int = 0
+    val gray: Int = 0,
+    val recruitId: String? = null,
+    val supportTaste: Boolean = false
 )
 

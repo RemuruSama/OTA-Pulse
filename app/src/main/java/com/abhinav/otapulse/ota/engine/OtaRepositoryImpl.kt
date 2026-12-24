@@ -49,7 +49,9 @@ class OtaRepositoryImpl @Inject constructor(
                 imei1 = request.imei1,
                 language = request.language,
                 reqMode = request.reqMode,
-                gray = request.gray
+                gray = request.gray,
+                recruitId = request.recruitId,
+                supportTaste = request.supportTaste
             )
 
             requestHelper.prepare()

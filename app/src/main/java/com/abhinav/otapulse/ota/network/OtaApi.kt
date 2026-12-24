@@ -44,10 +44,19 @@ class OtaApi @Inject constructor(private val httpClient: OkHttpClient) {
                 .apply { payload.headers.forEach { (key, value) -> addHeader(key, value) } }
                 .build()
 
-            val (responseCode, responseBody) = httpClient.newCall(okRequest).execute().use { response ->
-                val code = response.code
-                val body = response.body.string()
-                Pair(code, body)
+            val maxAttempts = 4
+            var responseCode = 0
+            var responseBody = ""
+            for (attempt in 1..maxAttempts) {
+                val result = httpClient.newCall(okRequest).execute().use { response ->
+                    Pair(response.code, response.body.string())
+                }
+                responseCode = result.first
+                responseBody = result.second
+                if (responseCode != 429 || attempt == maxAttempts) break
+                val backoffMs = 800L * attempt + (0L..400L).random()
+                Log.w(TAG, "HTTP 429 rate-limited on ${request.url}, retrying attempt ${attempt + 1}/$maxAttempts in ${backoffMs}ms")
+                kotlinx.coroutines.delay(backoffMs)
             }
             if (com.abhinav.otapulse.BuildConfig.DEBUG) {
                 android.util.Log.d("RequestDebug", "Server Raw Response ($responseCode): $responseBody")
@@ -118,7 +127,9 @@ class OtaApi @Inject constructor(private val httpClient: OkHttpClient) {
             nvIdentifier = nvIdentifier,
             language = variant.language,
             reqMode = resolvedReqMode,
-            gray = variant.gray
+            gray = variant.gray,
+            recruitId = variant.recruitId,
+            supportTaste = device.beta || resolvedReqMode.equals("taste", ignoreCase = true)
         )
 
         request.prepare()

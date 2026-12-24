@@ -279,7 +279,15 @@ fun OtaDetailsSheet(
                     )
                     if (metadataStr.isNotBlank()) {
                         Spacer(modifier = Modifier.height(6.dp))
-                        val tags = metadataStr.split("•").mapNotNull { it.trim().takeIf { tag -> tag.isNotEmpty() } }
+                        val tags = metadataStr.split("•").mapNotNull { it.trim().takeIf { tag -> tag.isNotEmpty() } }.toMutableList()
+                        val isHidden = ota.isHiddenBuild || tags.any { it.equals("Hidden", ignoreCase = true) }
+                        if (isHidden && tags.none { it.contains("Hidden", ignoreCase = true) }) {
+                            tags.add("Hidden / Unlisted")
+                        }
+                        val isEarlyAccessRc = ota.isEarlyAccessOrRc || tags.any { it.contains("TASTE", ignoreCase = true) }
+                        if (isEarlyAccessRc && tags.none { it.contains("Early Access", ignoreCase = true) }) {
+                            tags.add("Early Access / RC")
+                        }
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -287,6 +295,10 @@ fun OtaDetailsSheet(
                         ) {
                             tags.forEach { tag ->
                                 val (textColor, icon) = when {
+                                    tag.startsWith("Hidden", ignoreCase = true) ->
+                                        MaterialTheme.colorScheme.error to Icons.Rounded.Dns
+                                    tag.startsWith("Early Access", ignoreCase = true) ->
+                                        MaterialTheme.colorScheme.secondary to Icons.Rounded.Tune
                                     tag.startsWith("Branch", ignoreCase = true) ->
                                         MaterialTheme.colorScheme.primary to Icons.AutoMirrored.Rounded.AltRoute
                                     tag.startsWith("Server", ignoreCase = true) ->

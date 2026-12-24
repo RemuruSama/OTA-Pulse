@@ -152,7 +152,7 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
 
         val detectedRegion = DeviceUtils.getDeviceRegion()
         val region = if (detectedRegion.isNotBlank()) detectedRegion else OtaUtils.inferRegionFromNvId(nvId)
-        val reqMode = if (isOnePlus) "taste" else "client_auto"
+        val reqMode = "taste"
         val searchOrder = OtaUtils.getServerSearchOrder(region, nvId)
         val prioritizedLetters = OtaUtils.prioritizeLetters(currentLetter)
 
@@ -163,7 +163,7 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
             name = "This Device",
             ruiVersion = ruiVersion,
             imei = "0",
-            beta = false,
+            beta = true,
             imageResId = null,
             firmwareGroups = emptyMap(),
             isFavorite = false,
@@ -190,7 +190,14 @@ class SoftwareUpdateCheckWorker @AssistedInject constructor(
                                 language = "en-EN"
                             )
                             try {
-                                val result = fetchOtaDetailsUseCase(device, regionVariant, reqMode, 0, shouldLogHistory = false)
+                                val result = fetchOtaDetailsUseCase(
+                                    device = device,
+                                    variant = regionVariant,
+                                    reqMode = reqMode,
+                                    gray = 0,
+                                    supportTaste = true,
+                                    shouldLogHistory = false
+                                )
                                 result.getOrNull()?.also { ota ->
                                     Log.d(TAG, "[$server / branch $letter] Found: ${ota.resolvedOtaVersion()}")
                                 }

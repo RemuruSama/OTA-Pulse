@@ -13,6 +13,7 @@ data class RegionVariant(
     val nvId: String? = null,
     val language: String? = null,
     val reqMode: String? = "manual",
-    val gray: Int = 0
+    val gray: Int = 0,
+    val recruitId: String? = null
 ) : Parcelable
 
