@@ -63,7 +63,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
@@ -317,329 +320,129 @@ fun HomeUpdateContent(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // HERO DEVICE CARD
+                // HERO DEVICE CARD (inspired by reference: title + chips + icon/label/value rows)
                 StaggeredItem(visible = showSections, index = 0) {
+                    val osVerValue = uiState.osVersion.ifBlank {
+                        uiState.displayOtaVersion.ifBlank { stringResource(R.string.unknown_version) }
+                    }
+                    val otaVerValue = uiState.displayOtaVersion.ifBlank {
+                        uiState.fallbackOtaVersion.ifBlank { stringResource(R.string.unknown_version) }
+                    }
+                    val androidVerValue = "Android ${android.os.Build.VERSION.RELEASE}"
+
                     OtaCard(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(28.dp)
                     ) {
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(
-                                    Brush.verticalGradient(
-                                        0.0f to MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                                        0.5f to MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
-                                        1.0f to MaterialTheme.colorScheme.surfaceContainerLow
-                                    )
-                                )
+                                .padding(horizontal = 22.dp, vertical = 22.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                // Top Badges Row
+                            // Title + compact model/region pills
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = uiState.marketName.ifBlank { uiState.deviceModel.ifBlank { "Device" } },
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = (-0.3).sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Surface(
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
-                                        border = BorderStroke(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                                        ),
-                                        shape = CircleShape
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Settings,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            Text(
-                                                text = stringResource(R.string.software_update_panel_chip),
-                                                style = MaterialTheme.typography.labelMedium.copy(
-                                                    fontWeight = FontWeight.SemiBold
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                        }
-                                    }
-
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
-                                        border = BorderStroke(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                                        ),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
                                         shape = CircleShape,
                                         modifier = Modifier.clickable {
                                             haptic(HapticType.CLICK)
                                             onNavigateToDeviceCatalog()
                                         }
                                     ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(7.dp)
-                                                    .background(
-                                                        Color(0xFF4CAF50),
-                                                        CircleShape
-                                                    )
-                                            )
-                                            Text(
-                                                text = "Live profile",
-                                                style = MaterialTheme.typography.labelMedium.copy(
-                                                    fontWeight = FontWeight.SemiBold
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Icon(
-                                                imageVector = Icons.Rounded.ChevronRight,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                // Device Info Row
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    Text(
-                                        text = uiState.marketName.ifBlank { "OnePlus 12" },
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    ) {
                                         Text(
-                                            text = uiState.deviceName.ifBlank { uiState.deviceModel },
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
-                                            fontWeight = FontWeight.Medium
+                                            text = uiState.deviceModel.ifBlank { uiState.deviceName },
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = "Official device profile loaded from live data",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                                    )
-                                }
-
-                                // CURRENT VERSION INNER CARD
-                                Surface(
-                                    shape = RoundedCornerShape(20.dp),
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(14.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Download,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Text(
-                                                    text = stringResource(R.string.software_update_panel_version_label),
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
-                                            }
-
-                                            if (uiState.nvId.isNotBlank()) {
-                                                Text(
-                                                    text = "NV ID: ${uiState.nvId}",
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontFamily = FontFamily.Monospace,
-                                                        fontWeight = FontWeight.Bold
-                                                    ),
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
-                                                )
-                                            }
-                                        }
-
-                                        val currentVer = uiState.osVersion.ifBlank {
-                                            uiState.displayOtaVersion.ifBlank {
-                                                uiState.fallbackOtaVersion.ifBlank { stringResource(R.string.unknown_version) }
-                                            }
-                                        }
-
-                                        // Large Version Box
+                                    if (uiState.deviceRegion.isNotBlank()) {
                                         Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable { copyToClipboard("Version", currentVer) }
+                                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            shape = CircleShape
                                         ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Text(
-                                                    text = currentVer,
-                                                    style = MaterialTheme.typography.titleSmall.copy(
-                                                        fontFamily = FontFamily.Monospace,
-                                                        fontWeight = FontWeight.Black
-                                                    ),
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                Icon(
-                                                    imageVector = Icons.Rounded.ContentCopy,
-                                                    contentDescription = "Copy Version",
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
+                                            Text(
+                                                text = "Region ${uiState.deviceRegion}",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                            )
                                         }
-
-                                        // Side-by-Side Spec Cards
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(IntrinsicSize.Min),
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            // Build Type
-                                            Surface(
-                                                shape = RoundedCornerShape(14.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxHeight()
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                                    verticalArrangement = Arrangement.Center
-                                                ) {
-                                                    Text(
-                                                        text = "Build Type",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Spacer(modifier = Modifier.height(2.dp))
-                                                    Text(
-                                                        text = uiState.buildType.ifBlank { "Official Stable" },
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-
-                                            // Region
-                                            Surface(
-                                                shape = RoundedCornerShape(14.dp),
-                                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .fillMaxHeight()
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                                    verticalArrangement = Arrangement.Center
-                                                ) {
-                                                    Text(
-                                                        text = "Region",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Spacer(modifier = Modifier.height(2.dp))
-                                                    Text(
-                                                        text = "${uiState.deviceRegion} (${uiState.deviceRegion.toFullRegionName()})",
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        Text(
-                                            text = "Built from the live device profile and ready for a one-tap check.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                            lineHeight = 15.sp
-                                        )
                                     }
                                 }
                             }
+
+                            Spacer(modifier = Modifier.height(2.dp))
+
+                            // Row 1: Android version
+                            HomeDeviceSpecRow(
+                                icon = Icons.Rounded.Android,
+                                label = "Android version",
+                                value = androidVerValue
+                            )
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                thickness = 1.dp
+                            )
+
+                            // Row 2: OS version (tap to copy)
+                            HomeDeviceSpecRow(
+                                icon = Icons.Rounded.Layers,
+                                label = "OS version",
+                                value = osVerValue,
+                                onClick = { copyToClipboard("OS version", osVerValue) }
+                            )
+
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                thickness = 1.dp
+                            )
+
+                            // Row 3: OTA version (tap to copy)
+                            HomeDeviceSpecRow(
+                                icon = Icons.Rounded.SystemUpdate,
+                                label = "OTA version",
+                                value = otaVerValue,
+                                onClick = { copyToClipboard("OTA version", otaVerValue) }
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            // Check for Update CTA inside card
+                            OtaPrimaryButton(
+                                text = if (uiState.isLoading) "Checking…" else stringResource(R.string.btn_check_for_update),
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    haptic(HapticType.CLICK)
+                                    onCheckForUpdate()
+                                },
+                                enabled = !uiState.isLoading,
+                                isLoading = false,
+                                icon = Icons.Rounded.Refresh,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .clip(CircleShape),
+                                compact = false
+                            )
                         }
                     }
-                }
-
-                // PRIMARY FULL-WIDTH CTA BUTTON
-                StaggeredItem(visible = showSections, index = 1) {
-                    OtaPrimaryButton(
-                        text = if (uiState.isLoading) "Checking across update servers..." else stringResource(R.string.btn_check_for_update),
-                        onClick = {
-                            focusManager.clearFocus()
-                            haptic(HapticType.CLICK)
-                            onCheckForUpdate()
-                        },
-                        enabled = !uiState.isLoading,
-                        isLoading = false,
-                        icon = Icons.Rounded.Refresh,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .clip(CircleShape),
-                        compact = false
-                    )
                 }
 
                 Spacer(
@@ -666,7 +469,7 @@ fun HomeUpdateContent(
                     )
                 }
 
-                // RESULTS SECTION
+                // RESULTS SECTION (clean minimal, no changelog)
                 val results = uiState.multiResults
                 if (!results.isNullOrEmpty()) {
                     var showResults by remember(results) { mutableStateOf(false) }
@@ -675,42 +478,45 @@ fun HomeUpdateContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 16.dp, bottom = 8.dp),
+                            .padding(top = 8.dp, bottom = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.SystemUpdateAlt,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Text(
-                                text = "Updates Found",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = CircleShape
-                            ) {
-                                Text(
-                                    text = "${results.size} Available",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
+                        Text(
+                            text = "Updates",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${results.size} found",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
 
                     results.forEachIndexed { index, ota ->
                         StaggeredItem(visible = showResults, index = index) {
+                            val badgeLabel = when {
+                                ota.isHiddenBuild -> "Hidden"
+                                ota.isEarlyAccessOrRc -> "Early Access"
+                                else -> "Official"
+                            }
+                            val badgeBg = when {
+                                ota.isHiddenBuild -> MaterialTheme.colorScheme.errorContainer
+                                ota.isEarlyAccessOrRc -> MaterialTheme.colorScheme.tertiaryContainer
+                                else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                            }
+                            val badgeFg = when {
+                                ota.isHiddenBuild -> MaterialTheme.colorScheme.onErrorContainer
+                                ota.isEarlyAccessOrRc -> MaterialTheme.colorScheme.onTertiaryContainer
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            val verName = (ota.versionName ?: stringResource(R.string.unknown_version))
+                                .substringBefore(" [")
+                                .trim()
+                            val androidVer = ota.realAndroidVersion?.removePrefix("Android ")?.trim()
+
                             OtaCard(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(24.dp),
@@ -719,242 +525,99 @@ fun HomeUpdateContent(
                                     onSelectOta(ota)
                                 }
                             ) {
-                                Box(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                0.0f to MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
-                                                1.0f to MaterialTheme.colorScheme.surfaceContainerLow
-                                            )
-                                        )
+                                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(18.dp),
-                                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                                    ) {
-                                        // Top Badges Bar
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Surface(
-                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                                                shape = CircleShape
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.SystemUpdateAlt,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(13.dp)
-                                                    )
-                                                    Text(
-                                                        text = "OFFICIAL UPDATE",
-                                                        style = MaterialTheme.typography.labelSmall.copy(
-                                                            fontWeight = FontWeight.Black,
-                                                            letterSpacing = 0.5.sp
-                                                        ),
-                                                        color = MaterialTheme.colorScheme.primary
-                                                    )
-                                                }
-                                            }
-
-                                            if (!ota.securityPatch.isNullOrBlank()) {
-                                                Surface(
-                                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                                                    shape = CircleShape
-                                                ) {
-                                                    Text(
-                                                        text = "Patch: ${ota.securityPatch}",
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        // Version Name Display Box
-                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            Text(
-                                                text = "VERSION PACKAGE",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = FontWeight.Bold,
-                                                    letterSpacing = 0.5.sp
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            val verName = ota.versionName ?: stringResource(R.string.unknown_version)
-                                            Surface(
-                                                shape = RoundedCornerShape(14.dp),
-                                                color = MaterialTheme.colorScheme.surface,
-                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clickable { copyToClipboard("Version Package", verName) }
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.SpaceBetween
-                                                ) {
-                                                    Text(
-                                                        text = verName,
-                                                        style = MaterialTheme.typography.titleSmall.copy(
-                                                            fontFamily = FontFamily.Monospace,
-                                                            fontWeight = FontWeight.Black
-                                                        ),
-                                                        color = MaterialTheme.colorScheme.onSurface,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.weight(1f)
-                                                    )
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.ContentCopy,
-                                                        contentDescription = "Copy Version Package",
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(16.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        // Metadata Spec Badges Row
+                                    // Title + compact status/size/android pills
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            text = verName,
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                letterSpacing = (-0.2).sp
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.clickable { copyToClipboard("Version Package", verName) }
+                                        )
                                         FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-
-                                            // Android Version
-                                            val androidVer = ota.realAndroidVersion?.removePrefix("Android ")?.trim() ?: "Android"
                                             Surface(
-                                                color = MaterialTheme.colorScheme.primaryContainer,
-                                                shape = RoundedCornerShape(8.dp)
+                                                color = badgeBg,
+                                                shape = CircleShape
                                             ) {
                                                 Text(
-                                                    text = "Android $androidVer",
-                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    text = badgeLabel,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                                    color = badgeFg,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                                 )
                                             }
-
-                                            // API Level (e.g. API 37)
-                                            if (!ota.androidApiLevel.isNullOrBlank()) {
-                                                Surface(
-                                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                                    shape = RoundedCornerShape(8.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "API ${ota.androidApiLevel}",
-                                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                                    )
-                                                }
-                                            }
-
-                                            // Size Badge
                                             Surface(
-                                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                                shape = RoundedCornerShape(8.dp)
+                                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                shape = CircleShape
                                             ) {
                                                 Text(
                                                     text = ota.size,
-                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                                 )
                                             }
-
-                                            // ARB Status Badge
-                                            if (!ota.arbStatus.isNullOrBlank() && ota.arbStatus != "N/A") {
-                                                val isProtected = ota.arbStatus.contains("Protected", ignoreCase = true) ||
-                                                        ota.arbStatus.contains("Warning", ignoreCase = true) ||
-                                                        ota.arbStatus.contains("Risk", ignoreCase = true) ||
-                                                        (!ota.arbStatus.contains("Safe", ignoreCase = true) && !ota.arbStatus.endsWith("0"))
-
-                                                val arbBgColor = if (isProtected) {
-                                                    MaterialTheme.colorScheme.errorContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.tertiaryContainer
-                                                }
-
-                                                val arbTextColor = if (isProtected) {
-                                                    MaterialTheme.colorScheme.onErrorContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.onTertiaryContainer
-                                                }
-
+                                            if (!androidVer.isNullOrBlank()) {
                                                 Surface(
-                                                    color = arbBgColor,
-                                                    shape = RoundedCornerShape(8.dp)
+                                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                                    shape = CircleShape
                                                 ) {
                                                     Text(
-                                                        text = "ARB: ${ota.arbStatus}",
-                                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                        color = arbTextColor,
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                        text = "Android $androidVer",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                                     )
                                                 }
                                             }
                                         }
+                                    }
 
-                                        // Changelog Snippet (first 2-3 lines, tap to expand)
-                                        val panelKey = ota.panelUrl ?: ota.descriptionUrl
-                                        HomeChangelogSnippet(
-                                            ota = ota,
-                                            fetchedChangelog = panelKey?.let { uiState.changelogs[it] },
-                                            isFetchingChangelog = panelKey != null && panelKey in uiState.loadingChangelogUrls,
-                                            onFetchChangelog = onFetchChangelog,
-                                            modifier = Modifier.fillMaxWidth()
+                                    // Compact text-only actions
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OtaTonalButton(
+                                            text = "Details",
+                                            onClick = {
+                                                haptic(HapticType.CLICK)
+                                                onSelectOta(ota)
+                                            },
+                                            compact = true,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(42.dp)
+                                                .clip(CircleShape)
                                         )
 
-                                        HorizontalDivider(
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                                            thickness = 1.dp
+                                        OtaPrimaryButton(
+                                            text = "Download",
+                                            onClick = {
+                                                haptic(HapticType.CLICK)
+                                                onStartDownload(ota)
+                                                Toast.makeText(context, R.string.home_download_started, Toast.LENGTH_SHORT).show()
+                                            },
+                                            compact = true,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(42.dp)
+                                                .clip(CircleShape)
                                         )
-
-                                        // Inline Quick Actions
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            OtaTonalButton(
-                                                text = "View Details",
-                                                onClick = {
-                                                    haptic(HapticType.CLICK)
-                                                    onSelectOta(ota)
-                                                },
-                                                icon = Icons.Rounded.Info,
-                                                compact = true,
-                                                modifier = Modifier.weight(1f)
-                                            )
-
-                                            OtaPrimaryButton(
-                                                text = "Download",
-                                                onClick = {
-                                                    haptic(HapticType.CLICK)
-                                                    onStartDownload(ota)
-                                                    Toast.makeText(context, R.string.home_download_started, Toast.LENGTH_SHORT).show()
-                                                },
-                                                icon = Icons.Rounded.Download,
-                                                compact = true,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -1034,123 +697,45 @@ fun HomeUpdateContent(
 }
 
 @Composable
-private fun HomeChangelogSnippet(
-    ota: OtaUpdate,
-    fetchedChangelog: String? = null,
-    isFetchingChangelog: Boolean = false,
-    onFetchChangelog: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+private fun HomeDeviceSpecRow(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    onClick: (() -> Unit)? = null
 ) {
-    val context = LocalContext.current
-    val markwon = remember(context) { Markwon.create(context) }
-    val panelUrl = ota.panelUrl ?: ota.descriptionUrl
-    var isExpanded by remember { mutableStateOf(false) }
-    val parsedInlineChangelog = remember(ota.changelogText) {
-        ota.changelogText?.let { OtaChangelogParser.parse(it) } ?: ""
-    }
-    val changelogText = fetchedChangelog ?: parsedInlineChangelog
-
-    LaunchedEffect(panelUrl, parsedInlineChangelog) {
-        if (!panelUrl.isNullOrBlank() && parsedInlineChangelog.isBlank() && fetchedChangelog == null) {
-            onFetchChangelog(panelUrl)
-        }
-    }
-
-    val isLoading = isFetchingChangelog && changelogText.isBlank()
-
-    val displaySource = changelogText.ifBlank {
-        ota.upgradeTips?.replace("%s", "")?.trim()?.takeIf { it.isNotEmpty() }
-            ?: ota.firstTitle?.lines()?.firstOrNull()?.trim() ?: ""
-    }
-
-    if (displaySource.isNotBlank() || isLoading) {
-        val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
-        val linkColor = MaterialTheme.colorScheme.primary.toArgb()
-
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
-            modifier = modifier
-                .fillMaxWidth()
-                .clickable { isExpanded = !isExpanded }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(26.dp)
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(12.dp)
-                    .animateContentSize()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.Notes,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "CHANGELOG",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp
-                            ),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Text(
-                        text = if (isExpanded) "Tap to collapse" else "Tap to expand",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                if (isLoading) {
-                    Text(
-                        text = "Fetching changelog...",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    AndroidView(
-                        factory = { ctx ->
-                            TextView(ctx).apply {
-                                setTextColor(textColor)
-                                setLinkTextColor(linkColor)
-                                textSize = 13f
-                                setLineSpacing(0f, 1.25f)
-                            }
-                        },
-                        update = { tv ->
-                            tv.setTextColor(textColor)
-                            tv.setLinkTextColor(linkColor)
-                            tv.maxLines = if (isExpanded) Int.MAX_VALUE else 3
-                            tv.ellipsize = if (isExpanded) null else TextUtils.TruncateAt.END
-                            if (isExpanded) {
-                                tv.movementMethod = LinkMovementMethod.getInstance()
-                            } else {
-                                tv.movementMethod = null
-                                tv.isClickable = false
-                                tv.isFocusable = false
-                            }
-                            if (tv.tag != displaySource) {
-                                tv.tag = displaySource
-                                markwon.setMarkdown(tv, displaySource)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.1).sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
