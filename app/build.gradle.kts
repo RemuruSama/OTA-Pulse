@@ -37,8 +37,8 @@ android {
         applicationId = "com.abhinav.otapulse"
         minSdk = 29
         targetSdk = 37
-        versionCode = 35
-        versionName = "6.0.0"
+        versionCode = 36
+        versionName = "6.1.0"
         
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
