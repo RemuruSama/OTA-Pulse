@@ -146,7 +146,7 @@ fun OtaDetailsSheet(
     var cachedPartitionDialogData by remember { mutableStateOf<PartitionSelectDialogData?>(null) }
     var showPartitionDialog by remember { mutableStateOf(false) }
     var activeWorkId by remember { mutableStateOf<UUID?>(null) }
-    var isChangelogExpanded by remember { mutableStateOf(true) }
+    var isChangelogExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(partitionDialogData) {
         if (partitionDialogData != null) {
