@@ -120,7 +120,9 @@ import com.abhinav.otapulse.core.common.OtaCardData
 import com.abhinav.otapulse.core.common.OtaJsonOutputHelper
 import com.abhinav.otapulse.core.common.OtaShareHelper
 import com.abhinav.otapulse.core.common.haptic
+import com.abhinav.otapulse.core.model.OtaUpdate
 import com.abhinav.otapulse.core.model.WatchlistDevice
+import com.google.gson.Gson
 import com.abhinav.otapulse.core.ui.ApplyDialogBlurEffect
 import com.abhinav.otapulse.core.ui.components.OtaCard
 import com.abhinav.otapulse.core.ui.components.OtaPrimaryButton
@@ -897,130 +899,102 @@ private fun WatchlistItemCard(
     onRemove: () -> Unit
 ) {
     val view = LocalView.current
-    val hasUpdate = !item.lastCheckedVersion.isNullOrBlank() || item.latestOtaJson != null
+    val cachedOta = remember(item.latestOtaJson) {
+        item.latestOtaJson?.takeIf { it.isNotBlank() }?.let { json ->
+            runCatching { Gson().fromJson(json, OtaUpdate::class.java) }.getOrNull()
+        }
+    }
+    val hasUpdate = cachedOta != null || !item.lastCheckedVersion.isNullOrBlank()
+    val timeAgo = if (item.lastCheckedTime > 0) {
+        DateUtils.getRelativeTimeSpanString(item.lastCheckedTime).toString()
+    } else null
 
     OtaCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(24.dp),
+        onClick = {
+            if (hasUpdate) {
+                view.haptic(HapticType.CLICK)
+                onOpenDetails()
+            }
+        }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // ── 1. Header: Device Info + Badges + Switch + Delete ─────────────
+            // ── 1. Header: Device Name + Region/Custom Pills + Switch + Delete ──
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .padding(end = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (item.enabled)
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                                else
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (item.enabled) Icons.Rounded.Smartphone else Icons.Rounded.NotificationsPaused,
-                            contentDescription = null,
-                            tint = if (item.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier.weight(1f),
+                    Text(
+                        text = item.deviceName,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.2).sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        // Title: Full width available, bold and prominent without inline badge competition
-                        Text(
-                            text = item.deviceName,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        // Subtitle: Badges + Config in a clean, elegant flow
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest
                         ) {
-                            // Region Badge
+                            Text(
+                                text = item.region,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            )
+                        }
+                        if (item.isCustom) {
                             Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.tertiaryContainer
                             ) {
                                 Text(
-                                    text = item.region,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                    maxLines = 1,
-                                    softWrap = false
+                                    text = stringResource(R.string.watchlist_custom_badge),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                 )
                             }
-
-                            // Custom Badge
-                            if (item.isCustom) {
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = MaterialTheme.colorScheme.tertiaryContainer
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.watchlist_custom_badge),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-
-                            // Subtitle Details (omit redundant model repetition if already in deviceName)
-                            val details = buildList {
-                                val model = item.productModel.ifBlank { item.productName }
-                                if (model.isNotBlank() && !item.deviceName.contains(model, ignoreCase = true)) {
-                                    add(model)
-                                }
-                                val branch = item.currentLetter?.takeIf { it.isNotBlank() } ?: "A"
-                                add("Branch $branch")
-                                val srv = item.server?.takeIf { it.isNotBlank() } ?: "GL"
-                                add(srv)
-                            }.joinToString(" • ")
-
-                            if (details.isNotBlank()) {
+                        }
+                        val model = item.productModel.ifBlank { item.productName }
+                        if (model.isNotBlank() && !item.deviceName.contains(model, ignoreCase = true)) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest
+                            ) {
                                 Text(
-                                    text = details,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = model,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                 )
                             }
                         }
                     }
                 }
 
-                // Switch + Delete Controls
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     OtaSwitch(
                         checked = item.enabled,
@@ -1048,20 +1022,14 @@ private fun WatchlistItemCard(
 
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                thickness = 0.8.dp
+                thickness = 1.dp
             )
 
-            // ── 2. Firmware Discovery / Status Section ────────────────────────
-            if (isScanning) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+            // ── 2. Compact Discovery / Status Section ─────────────────────────
+            when {
+                isScanning -> {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -1077,155 +1045,128 @@ private fun WatchlistItemCard(
                         )
                     }
                 }
-            } else if (hasUpdate) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable {
-                            view.haptic(HapticType.CLICK)
-                            onOpenDetails()
-                        }
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Top: Clean status + Separated time
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.weight(1f, fill = false)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Text(
-                                    text = "Latest Firmware",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1
-                                )
-                            }
 
-                            Spacer(modifier = Modifier.width(8.dp))
+                hasUpdate -> {
+                    val rawTitle = cachedOta?.versionName
+                        ?: cachedOta?.realVersionName
+                        ?: item.lastCheckedVersion
+                        ?: "Update Discovered"
+                    val cleanTitle = rawTitle.substringBefore(" [").trim()
+                    val badgeLabel = when {
+                        cachedOta?.isHiddenBuild == true -> "Hidden"
+                        cachedOta?.isEarlyAccessOrRc == true -> "Early Access"
+                        else -> "Official"
+                    }
+                    val badgeBg = when {
+                        cachedOta?.isHiddenBuild == true -> MaterialTheme.colorScheme.errorContainer
+                        cachedOta?.isEarlyAccessOrRc == true -> MaterialTheme.colorScheme.tertiaryContainer
+                        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    }
+                    val badgeFg = when {
+                        cachedOta?.isHiddenBuild == true -> MaterialTheme.colorScheme.onErrorContainer
+                        cachedOta?.isEarlyAccessOrRc == true -> MaterialTheme.colorScheme.onTertiaryContainer
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    val sizeText = cachedOta?.size?.takeIf { it.isNotBlank() } ?: item.latestSize
+                    val androidVer = cachedOta?.realAndroidVersion?.removePrefix("Android ")?.trim()
+                        ?: cachedOta?.androidVersion?.removePrefix("Android ")?.trim()
 
-                            val timeAgo = if (item.lastCheckedTime > 0) {
-                                DateUtils.getRelativeTimeSpanString(item.lastCheckedTime).toString()
-                            } else "Just now"
-                            Text(
-                                text = timeAgo,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                        }
-
-                        // Version string
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = item.lastCheckedVersion ?: "Update Discovered",
-                            style = MaterialTheme.typography.bodyMedium.copy(
+                            text = cleanTitle,
+                            style = MaterialTheme.typography.bodyLarge.copy(
                                 fontWeight = FontWeight.SemiBold,
-                                fontFamily = FontFamily.Monospace,
-                                letterSpacing = 0.2.sp
+                                letterSpacing = (-0.2).sp
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-
-                        // Bottom info: Size + Click prompt
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            val meta = buildList {
-                                item.latestSize?.let { add("Size: $it") }
-                                if (item.reqMode.isNotBlank()) add("Mode: ${item.reqMode}")
-                            }.joinToString(" • ")
-
-                            Text(
-                                text = meta.ifBlank { "Firmware ready" },
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
+                            Surface(color = badgeBg, shape = CircleShape) {
                                 Text(
-                                    text = "Details",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.primary
+                                    text = badgeLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                    color = badgeFg,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                 )
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(12.dp)
-                                )
+                            }
+                            if (!sizeText.isNullOrBlank()) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    shape = CircleShape
+                                ) {
+                                    Text(
+                                        text = sizeText,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            if (!androidVer.isNullOrBlank()) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    shape = CircleShape
+                                ) {
+                                    Text(
+                                        text = "Android $androidVer",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            if (timeAgo != null) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    shape = CircleShape
+                                ) {
+                                    Text(
+                                        text = timeAgo,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            } else {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+
+                else -> {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Schedule,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            modifier = Modifier.size(16.dp)
-                        )
                         Text(
                             text = stringResource(R.string.watchlist_never_checked),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (timeAgo != null) {
+                            Text(
+                                text = timeAgo,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
 
-            // ── 3. Bottom Dual Action Buttons (50/50 Split) ───────────────────
+            // ── 3. Compact Text-Only Pill Actions ─────────────────────────────
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OtaTonalButton(
-                    text = if (isScanning) "Scanning…" else "Scan Now",
-                    icon = Icons.Rounded.Sync,
+                    text = if (isScanning) "Scanning…" else "Scan",
                     enabled = !isScanning,
                     isLoading = isScanning,
                     compact = true,
@@ -1235,12 +1176,12 @@ private fun WatchlistItemCard(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp)
+                        .height(42.dp)
+                        .clip(CircleShape)
                 )
 
                 OtaPrimaryButton(
-                    text = "View Update",
-                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    text = "Details",
                     enabled = hasUpdate,
                     compact = true,
                     onClick = {
@@ -1249,7 +1190,8 @@ private fun WatchlistItemCard(
                     },
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp)
+                        .height(42.dp)
+                        .clip(CircleShape)
                 )
             }
         }

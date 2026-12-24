@@ -129,9 +129,9 @@ class WatchlistViewModel @Inject constructor(
         ruiVersion: Int = 7,
         nvId: String? = null,
         imei: String = "0",
-        beta: Boolean = false,
+        beta: Boolean = true,
         language: String = "en-EN",
-        reqMode: String = "manual",
+        reqMode: String = "taste",
         gray: Int = 0
     ) {
         val model = productModel.trim().uppercase()
@@ -223,24 +223,45 @@ class WatchlistViewModel @Inject constructor(
             }
 
             try {
+                var foundCount = 0
+                var failedCount = 0
                 coroutineScope {
                     enabledDevices.map { device ->
                         async {
                             try {
-                                watchlistScanner.scanDevice(
+                                val result = watchlistScanner.scanDevice(
                                     watched = device,
                                     postNotification = true,
                                     forceNotification = true
                                 )
+                                if (result.isSuccess) {
+                                    if (result.getOrNull() != null) 1 else 0
+                                } else {
+                                    -1
+                                }
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
                             } catch (e: Exception) {
                                 Log.w("WatchlistVM", "Scan failed for ${device.deviceName}: ${e.message}")
+                                -1
                             }
                         }
-                    }.forEach { it.await() }
+                    }.forEach { deferred ->
+                        when (deferred.await()) {
+                            1 -> foundCount++
+                            -1 -> failedCount++
+                        }
+                    }
                 }
-                _uiState.update {
-                    it.copy(toastMessage = "Full scan completed! Notifications posted for discovered updates.")
+                val summary = buildString {
+                    append("Scanned ${enabledDevices.size} device${if (enabledDevices.size == 1) "" else "s"}: ")
+                    when {
+                        foundCount > 0 -> append("$foundCount update${if (foundCount == 1) "" else "s"} found")
+                        else -> append("no new updates")
+                    }
+                    if (failedCount > 0) append(", $failedCount failed")
                 }
+                _uiState.update { it.copy(toastMessage = summary) }
             } finally {
                 _uiState.update {
                     it.copy(

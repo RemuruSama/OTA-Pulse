@@ -54,7 +54,7 @@ class WatchlistScanner @Inject constructor(
     private val notificationHelper: DownloadNotificationHelper,
     private val gson: Gson
 ) {
-    private val scanSemaphore = Semaphore(6)
+    private val scanSemaphore = Semaphore(4)
 
     companion object {
         private const val TAG = "WatchlistScanner"
@@ -177,53 +177,61 @@ class WatchlistScanner @Inject constructor(
             return Result.success(null)
         }
 
-        // Chained hop discovery (up to 2 extra hops) to uncover hidden / Early Access builds
-        // staged behind an intermediate release (e.g. F.01 -> F.31 -> taste -> Android 17).
+        // Chained hop discovery (up to 2 extra hops) in taste mode on the latest build per branch
+        // across up to 2 preferred servers to uncover hidden / Early Access builds staged behind
+        // an intermediate release (e.g. F.01 -> F.31 -> taste -> Android 17) without triggering HTTP 429.
+        val preferredHopServers = combinedServers.take(2)
         val allCandidates = candidates.toMutableList()
         val seenRealOta = allCandidates.mapNotNull { it.ota.realOtaVersion?.takeIf { v -> v.isNotBlank() } }.toMutableSet()
         var frontier = allCandidates
-            .mapNotNull { c -> c.ota.realOtaVersion?.takeIf { it.isNotBlank() }?.let { Triple(c.letter, c.server, it) } }
+            .filter { !it.ota.realOtaVersion.isNullOrBlank() }
+            .groupBy { it.letter.uppercase() }
+            .mapNotNull { (_, group) ->
+                group.maxWithOrNull(compareBy(OtaUtils.otaUpdateComparator) { it.ota })
+            }
+            .flatMap { best ->
+                val discoveredVer = best.ota.realOtaVersion ?: return@flatMap emptyList()
+                preferredHopServers.map { srv -> Triple(best.letter, srv, discoveredVer) }
+            }
             .distinctBy { "${it.second}_${it.third}" }
 
         repeat(2) {
             if (frontier.isEmpty()) return@repeat
             val hopCandidates = coroutineScope {
-                frontier.flatMap { (letter, server, discoveredVer) ->
-                    FULL_SCAN_MODES.map { mode ->
-                        async {
-                            scanSemaphore.withPermit {
-                                val regionVariant = RegionVariant(
-                                    displayName = region,
-                                    productModel = model,
-                                    productName = effectiveProductName,
-                                    firmwareVersion = discoveredVer,
-                                    region = server,
-                                    nvId = resolvedNvId.ifEmpty { null },
-                                    language = watched.language.ifBlank { "en-EN" }
-                                )
-                                try {
-                                    fetchOtaDetailsUseCase(
-                                        device = dummyDevice,
-                                        variant = regionVariant,
-                                        reqMode = mode,
-                                        gray = watched.gray,
-                                        recruitId = watched.recruitId,
-                                        supportTaste = watched.beta || mode.equals("taste", ignoreCase = true),
-                                        shouldLogHistory = false
-                                    ).getOrThrow().let { rawOta ->
-                                        val enriched = if (appSettings.arbDetection) {
-                                            val arbInfo = arbLookupService.lookupByUrl(rawOta.downloadUrl)
-                                            if (arbInfo != null) rawOta.copy(arbStatus = arbInfo.toDisplayString()) else rawOta
-                                        } else {
-                                            rawOta.copy(arbStatus = "N/A")
-                                        }
-                                        MatrixCandidate(server, letter, mode, enriched)
+                frontier.map { (letter, server, discoveredVer) ->
+                    async {
+                        scanSemaphore.withPermit {
+                            val regionVariant = RegionVariant(
+                                displayName = region,
+                                productModel = model,
+                                productName = effectiveProductName,
+                                firmwareVersion = discoveredVer,
+                                region = server,
+                                nvId = resolvedNvId.ifEmpty { null },
+                                language = watched.language.ifBlank { "en-EN" }
+                            )
+                            try {
+                                fetchOtaDetailsUseCase(
+                                    device = dummyDevice,
+                                    variant = regionVariant,
+                                    reqMode = "taste",
+                                    gray = watched.gray,
+                                    recruitId = watched.recruitId,
+                                    supportTaste = true,
+                                    shouldLogHistory = false
+                                ).getOrThrow().let { rawOta ->
+                                    val enriched = if (appSettings.arbDetection) {
+                                        val arbInfo = arbLookupService.lookupByUrl(rawOta.downloadUrl)
+                                        if (arbInfo != null) rawOta.copy(arbStatus = arbInfo.toDisplayString()) else rawOta
+                                    } else {
+                                        rawOta.copy(arbStatus = "N/A")
                                     }
-                                } catch (e: kotlinx.coroutines.CancellationException) {
-                                    throw e
-                                } catch (_: Exception) {
-                                    null
+                                    MatrixCandidate(server, letter, "taste", enriched)
                                 }
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                null
                             }
                         }
                     }
@@ -236,7 +244,7 @@ class WatchlistScanner @Inject constructor(
             allCandidates.addAll(hopCandidates)
             frontier = newlyFound
                 .mapNotNull { c -> c.ota.realOtaVersion?.let { Triple(c.letter, c.server, it) } }
-                .distinctBy { it.third }
+                .distinctBy { "${it.second}_${it.third}" }
         }
 
         // Group by canonical build identity so identical builds across branches/CDNs aren't duplicated.
